@@ -6,7 +6,7 @@ Die App startet direkt in eine persönliche Spielebibliothek – kein Shop, kein
 
 Primäre Desktop-Ziele sind **KDE Plasma, GNOME und XFCE** unter Wayland oder X11. Bazzite und SteamOS im Desktop Mode sind unterstützte Zielplattformen, aber keine technischen Voraussetzungen. Steam Gaming Mode/Gamescope ist derzeit kein zugesichertes Ziel.
 
-**Aktuelle Version:** 0.6.1 · **Sprache:** Deutsch · [English](README.md)
+**Aktuelle Version:** 0.6.2 · **Sprache:** Deutsch · [English](README.md)
 
 Die Anwendungsoberfläche ist über Fluent **auf Deutsch und Englisch** verfügbar, mit automatischer Spracherkennung und Englisch als Fallback. Einzelne Detaildokumente unter `docs/` sind weiterhin auf Deutsch.
 
@@ -17,7 +17,7 @@ Gespielt wird ausschließlich über vorhandene `.desktop`-Dateien und `gio launc
 ## Funktionsumfang
 
 - **Controller Home & Rückkehr**: Während CapyDeck läuft, holt eine globale Controller-Kombination (**standardmäßig Start + Select, 2 s halten**) das Fenster zurück – auch aus Taskleisten-/Fullscreen-Minimierung und aus dem Hintergrund. Alternativen sind in Admin → Einstellungen wählbar. `capydeck --home` bietet denselben Weg per Desktop-Shortcut/Terminal und startet CapyDeck, wenn keine Instanz läuft. `--activate` bleibt der reine Aktivierungsbefehl.
-- **Eingabeberechtigungen**: Controller-Home benötigt Lesezugriff auf Gamepad-Geräte unter `/dev/input`. Das Installationsskript fragt nach der Installation, ob der Benutzer zur Gruppe `input` hinzugefügt werden soll (ausdrückliche Bestätigung, danach Neuanmeldung); `capydeck --setup-input-permissions` bietet denselben Weg für AppImage-Nutzer. Es wird kein Root-Daemon installiert.
+- **Eingabeberechtigungen**: Controller-Home prüft den tatsächlichen Lesezugriff auf Gamepad-Eventgeräte; eine uaccess-ACL der aktiven Sitzung reicht aus. Bei fehlendem Zugriff nutzt `capydeck --setup-input-permissions` auf Bazzite den offiziellen Weg `ujust add-user-to-input-group`, sonst die normale `input`-Gruppe (ausdrückliche Bestätigung, danach Neuanmeldung). Es wird kein Root-Daemon installiert. Siehe [Bazzite-Controller-Home-Test](docs/BAZZITE-CONTROLLER-HOME.md).
 - **Verwaltete Spielsitzungen (0.6.1 POC)**: Ein Direct/Managed-Ryujinx-Eintrag kann in einer transienten systemd-Unit mit kleinem Subreaper-Supervisor laufen. Die Sitzung übersteht Supervisor-Abstürze (`TrackingLost`), bietet „Spiel fortsetzen“/„Sitzung beenden“ im Home-Menü und erfasst Shadow-Sitzungszeit, ohne das bestehende Kinder-Zeitbudget abzulösen. Spiele werden nie automatisch beendet.
 - **Manuelle Fensteraktivierung**: `capydeck --activate` kontaktiert die bereits laufende Instanz über einen benutzerspezifischen Unix-Socket, ohne eine zweite UI zu starten. Unter Wayland wird ein vom Aufrufer bereitgestelltes `XDG_ACTIVATION_TOKEN` an die bestehende Oberfläche weitergegeben; für KDE/Wayland gibt es einen begrenzten KWin-Scripting-Fallback für Terminal-/No-Token-Aufrufe. Beim Start von Spielen/Steam/Launchern wird der Fokus nie automatisch gestohlen. `--diagnose-window` protokolliert Fokus-, Minimierungs- und Fullscreen-Wechsel.
 - **Desktopunabhängiger Kern**: keine KDE-only-Laufzeitvoraussetzung. KDE Plasma, GNOME und XFCE unter Wayland/X11 sind die unterstützten Desktop-Ziele; Compositor-Grenzen bei Fokus/Minimieren werden dokumentiert.
@@ -53,7 +53,7 @@ Weitere Screenshots: [Zeitkontingent verbraucht](docs/screenshots/time-budget.pn
 - systemd/logind mit `systemctl` für Neustart/Herunterfahren auf Distributionen, die es bereitstellen; Polkit muss die Aktion für die aktive Sitzung erlauben. Andere Init-Systeme werden für Power-Aktionen nicht unterstützt.
 - Rust stable **≥ 1.85** zum Bauen aus dem Quellcode. Getestet mit Rust 1.89.
 - Für fertige Releases: Linux x86_64 mit mindestens der in `runtime-info.txt` dokumentierten glibc-Version (gebaut auf Fedora 42 / glibc 2.41) sowie den üblichen KDE-/GNOME-/XFCE-Bibliotheken für Wayland/X11. Kein Rust-Compiler erforderlich.
-- Kein root, kein `rpm-ostree`-Layer, kein Flatpak für CapyDeck selbst.
+- Kein root, kein `rpm-ostree`-Layer, kein Flatpak für CapyDeck selbst. CapyDeck verweigert den Start als root.
 - Für Steam-/Prism-Integrationen müssen die jeweiligen Flatpaks auf dem Host installiert sein.
 
 ## Installation aus GitHub Releases (Linux-Desktop, ohne Rust)
@@ -219,6 +219,7 @@ Entwicklung/Debug:
 ~/.local/bin/capydeck --setup-input-permissions  # optional: Controller-Kombination freischalten
 ~/.local/bin/capydeck --install-home-launcher  # optionaler Home-Menüeintrag
 ~/.local/bin/capydeck --diagnose-window   # ausführliche Fokus-/Fensterlogs
+~/.local/bin/capydeck --diagnose-controller=30  # Controller-/Geräte-/Home-Chord-Diagnose
 ~/.local/bin/capydeck --help
 ```
 
@@ -259,7 +260,7 @@ Wenn CapyDeck läuft, ist die Standard-Kombination **Start + Select, 2 Sekunden 
 Voraussetzung ist Lesezugriff auf die Gamepad-Geräte (`/dev/input/event*`). Fehlt die Berechtigung, prüft CapyDeck das beim Start und bietet einen Dialog an: „Jetzt einrichten“ startet dieselbe ausdrückliche Admin-Einrichtung über Polkit; „Später“ unterdrückt den Hinweis für weitere Starts. Installationen fragen ebenfalls einmal nach der Gruppe `input`. Der CLI-Befehl bleibt als Fallback verfügbar:
 
 ```bash
-./CapyDeck-0.6.1-x86_64.AppImage --setup-input-permissions
+./CapyDeck-0.6.2-x86_64.AppImage --setup-input-permissions
 ```
 
 Das ist eine ausdrückliche Admin-Aktion und erfordert nach dem Hinzufügen eine Neuanmeldung. Die Gruppe `input` kann auch andere Eingabegeräte lesen; restriktiver ist eine udev-`uaccess`-Regel nur für Gamepads. CapyDeck installiert keinen Daemon und greift nicht exklusiv auf den Controller zu.
@@ -457,12 +458,12 @@ Datenfluss: `UI → AppState → Library/Profiles → GIO (gio launch)`.
 - **Minimieren aus Fullscreen**: Der Ablauf „Fullscreen verlassen → minimieren“ ist implementiert. KDE/Wayland wurde auf dem Entwicklungshost getestet; GNOME, XFCE und Bazzite bleiben offen.
 - **System Power**: Shutdown/Reboot nutzt `systemctl` und benötigt eine passende Polkit-Berechtigung. Die tatsächliche Ausführung wurde in der Entwicklungsumgebung nicht gestartet, um das System nicht herunterzufahren; geprüft sind Befehlskonstruktion, Bestätigungsdialog und Fehlerbehandlung.
 - **Mehrfachstart**: Ein benutzerspezifischer `flock` verhindert eine zweite unabhängige UI. Der Lock wird beim Prozessende/Absturz automatisch freigegeben; eine alte Lock-Datei blockiert den Start nicht.
-- **Kein Flatpak für CouchDeck selbst** in v0.5.1, wie spezifiziert. Release-Packaging besteht aus portablem tar.gz und nativem AppImage, nicht aus RPM/Flatpak.
+- **Kein Flatpak für CapyDeck selbst** in v0.6.2, wie spezifiziert. Release-Packaging besteht aus portablem tar.gz und nativem AppImage, nicht aus RPM/Flatpak.
 - **Unterstützte Desktop-Sitzungen** sind KDE Plasma, GNOME und XFCE unter Wayland oder X11; Steam Gaming Mode/Gamescope ist kein zugesichertes Ziel. Gamescope-/Steam-Input-Konflikte wurden nicht geprüft.
 
 ## Tests und Abnahme
 
-- Unit-/Integrationstests: **90 Tests grün** (`cargo test`: 88 Unit-Tests inkl. Zeitkontingent, i18n, Aktivierungsprotokoll/Home-Launcher, Controller-Chord, Eltern-PIN-/Wechsel-/Start-Sperren, plus 2 GIO-Integrationstests).
+- Unit-/Integrationstests: **105 Tests grün** (`cargo test`: 99 Unit-Tests inkl. Zeitkontingent, i18n, Aktivierungsprotokoll/Home-Launcher, Controller-Chord und X/Y-Aktionen, Eltern-PIN-/Wechsel-/Start-Sperren, Picker-Filter, plus 2 GIO- und 4 Session-Integrationstests).
 - `cargo clippy --all-targets -- -D warnings`: sauber.
 - `cargo fmt --check`: sauber.
 - Release-Build: `cargo build --release --locked --bins` (Haupt-App + Session-Supervisor).
@@ -471,6 +472,7 @@ Datenfluss: `UI → AppState → Library/Profiles → GIO (gio launch)`.
 
 ## Changelog
 
+- **v0.6.2**: Bazzite-Controller-Home-Kompatibilität: offizieller `ujust add-user-to-input-group`-Weg, `/usr/lib/group`-Erkennung, verifizierter konfigurierter/effektiver Gruppenstatus, tatsächlicher Gamepad-Gerätezugriff und `--diagnose-controller`; Root-Start wird verweigert. Ergänzt Ryujinx-Programm-/Spieldatei-Auswahl, Schreibtisch-Schnellzugriff im `.desktop`-Picker, X/Y-Controller-Aktionen und Links/Rechts-Navigation der Import-Aktionsleiste.
 - **v0.6.1**: Session Foundation: verwaltete Direct/Managed-Sitzungen mit systemd-Unit + Subreaper-Supervisor, `sessions.json`, `TrackingLost`-Recovery, Session-Aktionen im Home-Menü, verwaltetes Ryujinx-POC, Shadow-Sitzungszeit; keine automatische Beendigung.
 - **v0.6.0**: Rebranding zu **CapyDeck**; neues Binary, App-ID, XDG-Pfade, Desktop-/Home-/Autostart-Dateien, Lock-/Socket-/Log-Namen, PNG-Icons und Release-Asset-Namen. Keine Datenmigration, keine Legacy-Aliase.
 - **v0.5.2**: automatische Berechtigungsprüfung/-dialog beim Start für AppImage und tar.gz, ausdrückliche Polkit-Admin-Bestätigung, „Später“-Unterdrückung und Status in den Einstellungen; der native Controller-Home-Chord bleibt standardmäßig aktiv.

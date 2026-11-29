@@ -1,7 +1,7 @@
 # Durchsetzung des Zeitlimits
 
 Stand: 0.6.1, 28. November 2026
-Status: Home-Menü-Stop für Direct/Managed implementiert; automatische Zeitlimit-Terminierung bleibt 0.6.3 und ist standardmäßig aus.
+Status: Home-Menü-Stop für Direct/Managed implementiert; automatische Zeitlimit-Terminierung bleibt 0.6.4 und ist standardmäßig aus.
 
 Dieses Dokument beschreibt, was passieren soll, wenn das Zeitbudget eines
 Kinderprofils abläuft. Es trennt strikt:

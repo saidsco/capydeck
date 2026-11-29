@@ -57,17 +57,30 @@ scripts/package-release.sh
 APPIMAGE="/work/dist/CapyDeck-${VERSION}-x86_64.AppImage"
 SMOKE_LOG=/tmp/capydeck-appimage-smoke.log
 SMOKE_HOME=/tmp/capydeck-smoke-home
+SMOKE_USER=capydeck-smoke
+if ! id "$SMOKE_USER" >/dev/null 2>&1; then
+  useradd -m -s /bin/bash "$SMOKE_USER"
+fi
+if ! command -v runuser >/dev/null 2>&1; then
+  echo "Fehler: runuser wird für den Nicht-Root-Smoke-Test benötigt." >&2
+  exit 1
+fi
 rm -rf "$SMOKE_HOME"
-mkdir -p "$SMOKE_HOME"/{config,data,cache,state}
+install -d -o "$SMOKE_USER" -g "$SMOKE_USER" "$SMOKE_HOME"
+for dir in config data cache state tmp work; do
+  install -d -o "$SMOKE_USER" -g "$SMOKE_USER" "$SMOKE_HOME/$dir"
+done
 set +e
-XDG_CONFIG_HOME="$SMOKE_HOME/config" \
-XDG_DATA_HOME="$SMOKE_HOME/data" \
-XDG_CACHE_HOME="$SMOKE_HOME/cache" \
-XDG_STATE_HOME="$SMOKE_HOME/state" \
-LIBGL_ALWAYS_SOFTWARE=1 \
-APPIMAGE_EXTRACT_AND_RUN=1 \
-timeout 8s /usr/sbin/xvfb-run -a "$APPIMAGE" --windowed --no-controller \
-  >"$SMOKE_LOG" 2>&1
+runuser -u "$SMOKE_USER" -- env \
+  XDG_CONFIG_HOME="$SMOKE_HOME/config" \
+  XDG_DATA_HOME="$SMOKE_HOME/data" \
+  XDG_CACHE_HOME="$SMOKE_HOME/cache" \
+  XDG_STATE_HOME="$SMOKE_HOME/state" \
+  TMPDIR="$SMOKE_HOME/tmp" \
+  LIBGL_ALWAYS_SOFTWARE=1 \
+  APPIMAGE_EXTRACT_AND_RUN=1 \
+  bash -c 'cd "$1" && exec timeout 8s /usr/sbin/xvfb-run -a "$2" --windowed --no-controller' \
+  _ "$SMOKE_HOME/work" "$APPIMAGE" >"$SMOKE_LOG" 2>&1
 smoke_status=$?
 set -e
 cat "$SMOKE_LOG"

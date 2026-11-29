@@ -8,11 +8,14 @@
 //! * D-pad / left stick: focus navigation
 //! * South (Xbox A / PS Cross): confirm
 //! * East (Xbox B / PS Circle): back
+//! * West (Xbox X / PS Square) and North (Xbox Y / PS Triangle): contextual
+//!   shortcuts in dialogs (for example Home/Desktop in the file picker)
 //! * Start: menu
 //! * LB/RB (shoulder buttons): previous/next profile (the UI displays this
 //!   only in the profile view)
 
 use std::collections::{HashMap, HashSet};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
@@ -38,6 +41,10 @@ pub enum NavAction {
     Menu,
     PrevProfile,
     NextProfile,
+    /// Xbox X / PlayStation Square. Contextual secondary action.
+    X,
+    /// Xbox Y / PlayStation Triangle. Contextual secondary action.
+    Y,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -324,6 +331,184 @@ fn run(
 
 const HOME_HOLD: Duration = Duration::from_secs(2);
 
+/// CLI-only controller/home diagnostics. It never reads keyboard devices and
+/// never grabs a controller exclusively. With `max_duration = None` it runs
+/// until interrupted.
+pub fn run_diagnostic(
+    paths: XdgPaths,
+    home: HomeConfig,
+    max_duration: Option<Duration>,
+) -> Result<(), String> {
+    use crate::permissions;
+
+    println!("CapyDeck Controller-Diagnose");
+    println!(
+        "Session: type={:?} desktop={:?}",
+        std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unbekannt".into()),
+        std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "unbekannt".into())
+    );
+    println!(
+        "System: atomic={} bazzite={} ujust={}",
+        permissions::is_atomic_system(),
+        permissions::is_bazzite(),
+        permissions::ujust_available()
+    );
+    println!(
+        "Gruppe input definiert: {}",
+        permissions::input_group_defined()
+    );
+    println!(
+        "Gruppen: effektiv={:?} konfiguriert={:?} status={:?}",
+        permissions::effective_groups(),
+        permissions::configured_groups(),
+        permissions::input_group_status()
+    );
+    let access = permissions::input_access_status();
+    println!("Gamepad-Zugriff: {:?} ({})", access, access.label_key());
+
+    let devices = permissions::gamepad_devices();
+    if devices.is_empty() {
+        println!("Gamepad-Eventgeräte: keine erkannt.");
+    } else {
+        println!("Gamepad-Eventgeräte:");
+        for device in &devices {
+            println!(
+                "  {} name={:?} phys={:?} virtuell={} lesbar={} fehler={:?}",
+                device.event_path.display(),
+                device.name,
+                device.phys,
+                device.virtual_device,
+                device.readable,
+                device.error
+            );
+        }
+    }
+    for unit in ["inputplumber", "inputplumber.service"] {
+        let status = Command::new("systemctl")
+            .args(["is-active", unit])
+            .output()
+            .ok()
+            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+            .unwrap_or_else(|| "unbekannt".to_owned());
+        if status != "unknown" && status != "inactive" {
+            println!("Dienst {unit}: {status}");
+        }
+    }
+    println!(
+        "Home-Konfiguration: enabled={} chord={:?} (2 s halten)",
+        home.enabled, home.chord
+    );
+    println!(
+        "Hinweis: Steam Input/InputPlumber können Geräte exklusiv halten; EBUSY/EACCES wird unten als Öffnungsfehler angezeigt. Keine Tastatureingaben werden gelesen."
+    );
+
+    let mut gilrs = match Gilrs::new() {
+        Ok(gilrs) => gilrs,
+        Err(err) => {
+            println!("gilrs konnte nicht initialisiert werden: {err}");
+            return Ok(());
+        }
+    };
+    let mut detectors: HashMap<GamepadId, HomeDetector> = HashMap::new();
+    let mut names: HashMap<GamepadId, String> = HashMap::new();
+    let mut gamepad_count = 0;
+    for (id, gamepad) in gilrs.gamepads() {
+        gamepad_count += 1;
+        let name = gamepad.name().to_owned();
+        println!("gilrs Controller: id={id:?} name={name:?}");
+        names.insert(id, name);
+        detectors.insert(id, HomeDetector::default());
+    }
+    if gamepad_count == 0 {
+        println!(
+            "gilrs erkennt keinen Controller. Mögliche Ursachen: kein Gerät angeschlossen, fehlende Geräteberechtigung oder exklusiver Zugriff durch Steam Input/InputPlumber."
+        );
+        return Ok(());
+    }
+
+    let started = Instant::now();
+    println!("Warte auf Controller-Ereignisse; Start+Select 2 s halten. Ctrl+C beendet.");
+    while max_duration
+        .map(|limit| started.elapsed() < limit)
+        .unwrap_or(true)
+    {
+        while let Some(event) = gilrs.next_event() {
+            match event.event {
+                EventType::Connected => {
+                    if let Some(gamepad) = gilrs.connected_gamepad(event.id) {
+                        let name = gamepad.name().to_owned();
+                        println!("[controller] verbunden: {name}");
+                        names.insert(event.id, name);
+                        detectors.insert(event.id, HomeDetector::default());
+                    }
+                }
+                EventType::Disconnected => {
+                    let name = names
+                        .remove(&event.id)
+                        .unwrap_or_else(|| "unbekannt".to_owned());
+                    detectors.remove(&event.id);
+                    println!("[controller] getrennt: {name}");
+                }
+                EventType::ButtonPressed(button, _) => {
+                    let name = names
+                        .get(&event.id)
+                        .cloned()
+                        .unwrap_or_else(|| format!("{:?}", event.id));
+                    println!("[button] {name}: {button:?} gedrückt");
+                    if let Some(detector) = detectors.get_mut(&event.id) {
+                        let before = detector.since;
+                        detector.button(button, true, Instant::now(), home.chord);
+                        if detector.since.is_some() && before.is_none() {
+                            println!("[chord] Start der Haltezeit für {:?}", home.chord);
+                        }
+                    }
+                }
+                EventType::ButtonReleased(button, _) => {
+                    let name = names
+                        .get(&event.id)
+                        .cloned()
+                        .unwrap_or_else(|| format!("{:?}", event.id));
+                    println!("[button] {name}: {button:?} losgelassen");
+                    if let Some(detector) = detectors.get_mut(&event.id) {
+                        detector.button(button, false, Instant::now(), home.chord);
+                    }
+                }
+                EventType::AxisChanged(axis, value, _) => {
+                    if matches!(
+                        axis,
+                        Axis::LeftStickX | Axis::LeftStickY | Axis::DPadX | Axis::DPadY
+                    ) {
+                        println!(
+                            "[axis] {}: {:.2}",
+                            names
+                                .get(&event.id)
+                                .cloned()
+                                .unwrap_or_else(|| format!("{:?}", event.id)),
+                            value
+                        );
+                    }
+                }
+                _ => {}
+            }
+        }
+        let now = Instant::now();
+        let mut fired = false;
+        for detector in detectors.values_mut() {
+            if detector.tick(now, home.chord) {
+                fired = true;
+            }
+        }
+        if fired {
+            println!("[home] HomeAction::ActivateCapyDeck ausgelöst");
+            let result = crate::activation::send_activation(&paths);
+            println!("[activation] {:?}: {}", result, result.user_message());
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    println!("Controller-Diagnose beendet.");
+    Ok(())
+}
+
 #[derive(Debug, Default)]
 struct HomeDetector {
     held: HashSet<Button>,
@@ -403,6 +588,8 @@ fn button_action(button: Button) -> Option<NavAction> {
     match button {
         Button::South => Some(NavAction::Confirm),
         Button::East => Some(NavAction::Back),
+        Button::West => Some(NavAction::X),
+        Button::North => Some(NavAction::Y),
         Button::Start => Some(NavAction::Menu),
         // gilrs maps BTN_LT/BTN_RT ("leftshoulder"/"rightshoulder") to
         // LeftTrigger/RightTrigger. The *2 variants are the analog LT/RT
@@ -569,6 +756,8 @@ mod tests {
     fn south_is_confirm_east_is_back() {
         assert_eq!(button_action(Button::South), Some(NavAction::Confirm));
         assert_eq!(button_action(Button::East), Some(NavAction::Back));
+        assert_eq!(button_action(Button::West), Some(NavAction::X));
+        assert_eq!(button_action(Button::North), Some(NavAction::Y));
         assert_eq!(button_action(Button::Start), Some(NavAction::Menu));
         assert_eq!(
             button_action(Button::LeftTrigger),

@@ -1,6 +1,24 @@
 # Test- und Messbericht
 
-**Stand:** 28. November 2026 · **Version:** CapyDeck 0.6.1
+**Stand:** 29. November 2026 · **Version:** CapyDeck 0.6.2
+
+## 0.6.2 – Bazzite Controller-Home Compatibility
+
+- Fedora-Atomic-/Bazzite-Erkennung; auf Bazzite wird `ujust add-user-to-input-group add` bevorzugt.
+- Gruppen in `/etc/group`, `/usr/lib/group` und `/lib/group` werden erkannt; CapyDeck editiert `/etc/group` nicht selbst.
+- Konfigurierte und effektive Gruppenmitgliedschaft werden getrennt geprüft; die Einrichtung wird nach dem Befehl verifiziert.
+- Gamepad-Zugriff wird über tatsächliches Öffnen der Eventgeräte geprüft; uaccess-ACL ist ausreichend, Gruppe ist kein Beweis.
+- `--diagnose-controller[=SEKUNDEN]` zeigt Controller, Eventgeräte, virtuell/physisch, Lesbarkeit, Öffnungsfehler, Home-Chord/Haltezeit, HomeAction und Aktivierungsergebnis.
+- Die Diagnose liest keine Tastatureingaben und öffnet nur Gamepad-Geräte; Steam-Input-/InputPlumber-Konflikte werden über Dienststatus und `EBUSY`/`EACCES` sichtbar.
+- Root-Start wird verweigert; keine exklusiven Grabs, keine virtuellen Controller, keine Eingabeinjektion.
+- Tests: 99 Unit-Tests + 2 GIO + 4 Session (105 gesamt), alle grün.
+- Ryujinx-Dateiauswahl: Programmdatei nur ausführbare Dateien; Spieldatei `.nsp`/`.xci`/`.nro`/`.nsz`/`.xcz`.
+- `.desktop`-Import: XDG-Schreibtisch-Schnellzugriff, X = andere Datei, Y = Discovery neu; Links/Rechts steuert die drei Aktionsbuttons.
+- Lokale Manjaro-Diagnose: `Gamepad-Zugriff: Ok`, 8BitDo-Eventgerät lesbar, Status `Active`.
+- `--setup-input-permissions --yes` auf Manjaro: kein unnötiger `usermod`-Aufruf, da der Gerätezugriff bereits funktioniert.
+- Fedora-42-Release-Build: `capydeck-0.6.2-linux-x86_64.tar.gz` + `CapyDeck-0.6.2-x86_64.AppImage` inkl. Supervisor, `SHA256SUMS`, `--version` 0.6.2, Nicht-Root-Xvfb-Smoke-Test, Archiv-Installation.
+- Root-Start-Test im Container: `capydeck --activate` als Root wird mit verständlicher Meldung verweigert.
+- Bazzite-Ausführung: **offen**; Anleitung in `docs/BAZZITE-CONTROLLER-HOME.md`.
 
 ## 0.6.1 – Session Foundation
 
@@ -87,8 +105,8 @@ $ cargo clippy --all-targets --locked -- -D warnings
 Finished `dev` profile ... (Exit 0)
 
 $ cargo test --locked
-running 91 tests
-test result: ok. 91 passed; 0 failed
+running 99 tests
+test result: ok. 96 passed; 0 failed
 running 2 tests
 test result: ok. 2 passed; 0 failed
 running 4 tests
@@ -99,7 +117,7 @@ $ cargo build --release --locked --bins
 Finished `release` profile [optimized]
 ```
 
-Das sind **97 Tests insgesamt** (91 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests).
+Das sind **105 Tests insgesamt** (99 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests).
 
 Zusätzlich wurde die Release-Paketierung im Fedora-42-Container geprüft:
 
@@ -198,6 +216,7 @@ Die UI wurde zusätzlich mit dem X11-Backend (Xwayland) gestartet, damit Fenster
 | v0.5.2-Releasepaket lokal (v0.5.2) | OK; Fedora-42-Container, tar.gz/AppImage/SHA256SUMS, Runtime-Report, AppImage `--version` = 0.5.2, Xvfb-Start bis Bibliothek; kein Tag/Release erzeugt |
 | CapyDeck-0.6.0-Releasepaket lokal (0.6.0) | OK; Fedora-42-Container, glibc 2.41, tar.gz/AppImage/SHA256SUMS, Runtime-Report, AppImage `--version` = 0.6.0, Xvfb-Start bis Bibliothek, Install/Uninstall in temporärem `$HOME`; kein Tag/Release erzeugt |
 | CapyDeck-0.6.1-Releasepaket lokal (0.6.1) | OK; Fedora-42-Container, glibc 2.41, Haupt-Binary + Session-Supervisor, tar.gz/AppImage/SHA256SUMS, `--version` = 0.6.1, Xvfb-Start, Archiv-Installation in temporärem `$HOME`; kein Tag/Release erzeugt |
+| CapyDeck-0.6.2-Releasepaket lokal (0.6.2) | OK; Fedora-42-Container, glibc 2.41, Haupt-Binary + Supervisor, SHA256SUMS, `--version` = 0.6.2, Nicht-Root-Xvfb-Smoke-Test, Archiv-Installation; Root-Start verweigert |
 | AppImage/Archiv auf frischer Bazzite-KDE-Installation (v0.3.1) | **Nicht ausgeführt**; manuelle Checkliste in `docs/BAZZITE-RELEASE-TEST.md` |
 | Autostart-Installer mit `XDG_CURRENT_DESKTOP=ubuntu:GNOME` (v0.4.0) | OK; `OnlyShowIn=GNOME`, `NotShowIn=gamescope`, kein `X-KDE-autostart-after` |
 | Autostart-Installer mit `XDG_CURRENT_DESKTOP=gamescope:KDE` (v0.4.0) | OK; Installation/Autostart verweigert, kein Binary installiert |

@@ -10,6 +10,9 @@ Qualitätsstufe von „Experimentell“ auf „Verifiziert“ heben.
 auf Bazzite. Die Spalte „Manjaro“ dokumentiert den bisherigen Stand; die Spalte
 „Bazzite“ ist bis zur Durchführung offen.
 
+Controller-Home-Berechtigungen und der `--diagnose-controller`-Ablauf stehen
+separat in [`BAZZITE-CONTROLLER-HOME.md`](BAZZITE-CONTROLLER-HOME.md).
+
 ## Umgebung und Voraussetzungen
 
 ### Zielsystem

@@ -201,6 +201,10 @@ pub enum PickerPurpose {
     ProfileBackground(String),
     SearchDirectory,
     ImportDesktop,
+    /// Absolute path of the Ryujinx executable for a managed entry.
+    RyujinxBinary,
+    /// Absolute path of a Ryujinx game dump (`.nsp`, `.xci`, `.nro`, ...).
+    RyujinxGame,
 }
 
 impl PickerPurpose {
@@ -213,7 +217,15 @@ impl PickerPurpose {
             Self::ProfileBackground(_) => "picker-profile-background",
             Self::SearchDirectory => "picker-search-directory",
             Self::ImportDesktop => "picker-desktop",
+            Self::RyujinxBinary => "picker-ryujinx-binary",
+            Self::RyujinxGame => "picker-ryujinx-game",
         }
+    }
+
+    /// Whether the picker opens a single file that is stored in an admin form
+    /// instead of being imported as artwork.
+    pub fn is_admin_path(&self) -> bool {
+        matches!(self, Self::RyujinxBinary | Self::RyujinxGame)
     }
 }
 
@@ -398,6 +410,7 @@ pub struct CapyDeckApp {
     pub secrets: AdminSecrets,
     pub controller: ControllerHandle,
     pub input_group_status: permissions::InputGroupStatus,
+    pub input_access: permissions::InputAccessStatus,
     pub permission_setup_rx: Option<Receiver<Result<permissions::SetupOutcome, String>>>,
     pub controllers: Vec<String>,
     pub controller_error: Option<String>,
@@ -465,6 +478,28 @@ pub struct CapyDeckApp {
     pub should_quit: bool,
     pub gio_message: Option<String>,
     pub frame_count: u64,
+}
+
+/// Move the focus inside the horizontal action row below the import list.
+/// Left from the first button returns to the list; Up/Down never changes the
+/// action button.
+fn import_action_left(focus_actions: &mut bool, action_index: &mut usize) {
+    if *focus_actions {
+        if *action_index == 0 {
+            *focus_actions = false;
+        } else {
+            *action_index -= 1;
+        }
+    }
+}
+
+fn import_action_right(focus_actions: &mut bool, action_index: &mut usize) {
+    if *focus_actions {
+        *action_index = (*action_index + 1).min(2);
+    } else {
+        *focus_actions = true;
+        *action_index = 0;
+    }
 }
 
 impl CapyDeckApp {
@@ -553,6 +588,7 @@ impl CapyDeckApp {
         };
 
         let input_group_status = permissions::input_group_status();
+        let input_access = permissions::input_access_status();
 
         let activation_focus_state = Arc::new(AtomicBool::new(false));
         let controller = controller::spawn(
@@ -584,6 +620,7 @@ impl CapyDeckApp {
             secrets,
             controller,
             input_group_status,
+            input_access,
             permission_setup_rx: None,
             controllers: Vec::new(),
             controller_error: None,
@@ -673,38 +710,58 @@ impl CapyDeckApp {
         app.start_discovery();
         if app.settings.controller_home_enabled
             && !options.no_controller
-            && !app.input_group_status.is_active()
+            && !app.input_access.is_ok()
+            && app.input_access != permissions::InputAccessStatus::NoGamepad
             && app.fatal.is_none()
             && matches!(app.overlay, Overlay::None)
         {
-            match app.input_group_status {
-                permissions::InputGroupStatus::Missing
-                    if !app.settings.controller_home_permission_prompted =>
-                {
-                    app.overlay = Overlay::PermissionPrompt(PermissionPromptDialog {
-                        focus: 0,
-                        waiting: false,
-                        error: None,
-                    });
-                }
-                permissions::InputGroupStatus::ConfiguredNeedsRelogin => {
+            match app.input_access {
+                permissions::InputAccessStatus::PermissionDenied => match app.input_group_status {
+                    permissions::InputGroupStatus::ConfiguredNeedsRelogin => {
+                        app.overlay = Overlay::Message(MessageDialog {
+                                title: app.t("app-startup-notice-title"),
+                                message: "Controller-Home: Die Gruppe input ist zugewiesen, aber noch nicht in dieser Sitzung wirksam. Bitte einmal ab- und wieder anmelden.".to_owned(),
+                                severity: MessageSeverity::Warning,
+                                close_label: app.t("common-continue"),
+                            });
+                    }
+                    permissions::InputGroupStatus::Active => {
+                        app.overlay = Overlay::Message(MessageDialog {
+                                title: app.t("app-startup-notice-title"),
+                                message: "Controller-Home: Die Gruppe input ist aktiv, aber der Zugriff auf die Gamepad-Geräte ist verweigert. Bitte udev/uaccess/Seat-Berechtigungen prüfen; eine weitere Gruppenänderung hilft nicht. Details: capydeck --diagnose-controller".to_owned(),
+                                severity: MessageSeverity::Warning,
+                                close_label: app.t("common-continue"),
+                            });
+                    }
+                    permissions::InputGroupStatus::Missing
+                        if !app.settings.controller_home_permission_prompted =>
+                    {
+                        app.overlay = Overlay::PermissionPrompt(PermissionPromptDialog {
+                            focus: 0,
+                            waiting: false,
+                            error: None,
+                        });
+                    }
+                    permissions::InputGroupStatus::GroupMissing
+                    | permissions::InputGroupStatus::Unknown => {
+                        app.overlay = Overlay::Message(MessageDialog {
+                                title: app.t("app-startup-notice-title"),
+                                message: "Controller-Home: Der Gamepad-Gerätezugriff ist verweigert und der Gruppenstatus konnte nicht eindeutig ermittelt werden. Details: capydeck --diagnose-controller".to_owned(),
+                                severity: MessageSeverity::Warning,
+                                close_label: app.t("common-continue"),
+                            });
+                    }
+                    permissions::InputGroupStatus::Missing => {}
+                },
+                permissions::InputAccessStatus::Unknown => {
                     app.overlay = Overlay::Message(MessageDialog {
                         title: app.t("app-startup-notice-title"),
-                        message: "Controller-Home: Die Gruppe input ist zugewiesen, aber noch nicht in dieser Sitzung aktiv. Bitte einmal ab- und wieder anmelden.".to_owned(),
+                        message: "Controller-Home: Der Gamepad-Gerätezugriff konnte nicht geprüft werden. Details: capydeck --diagnose-controller".to_owned(),
                         severity: MessageSeverity::Warning,
                         close_label: app.t("common-continue"),
                     });
                 }
-                permissions::InputGroupStatus::GroupMissing
-                | permissions::InputGroupStatus::Unknown => {
-                    app.overlay = Overlay::Message(MessageDialog {
-                        title: app.t("app-startup-notice-title"),
-                        message: "Controller-Home: Der /dev/input-Berechtigungsstatus konnte nicht eingerichtet werden. Details stehen in den Einstellungen.".to_owned(),
-                        severity: MessageSeverity::Warning,
-                        close_label: app.t("common-continue"),
-                    });
-                }
-                permissions::InputGroupStatus::Missing | permissions::InputGroupStatus::Active => {}
+                permissions::InputAccessStatus::Ok | permissions::InputAccessStatus::NoGamepad => {}
             }
         }
         log_info(
@@ -798,6 +855,7 @@ impl CapyDeckApp {
         };
         self.permission_setup_rx = None;
         self.input_group_status = permissions::input_group_status();
+        self.input_access = permissions::input_access_status();
         match result {
             Ok(outcome) => {
                 self.settings.controller_home_permission_prompted = true;
@@ -806,7 +864,7 @@ impl CapyDeckApp {
                     permissions::SetupOutcome::AlreadyActive =>
                         "Controller-Home: Der /dev/input-Zugriff ist bereits aktiv.".to_owned(),
                     permissions::SetupOutcome::AddedNeedsRelogin =>
-                        "Controller-Home: Der Benutzer wurde zur Gruppe input hinzugefügt. Bitte einmal ab- und wieder anmelden, damit die Berechtigung aktiv wird.".to_owned(),
+                        "Controller-Home: Der Benutzer wurde zur Gruppe input hinzugefügt. Bitte einmal ab- und wieder anmelden, damit die Berechtigung aktiv wird. Danach mit `capydeck --diagnose-controller` prüfen.".to_owned(),
                 };
                 log_info("permissions", &message);
                 self.overlay = Overlay::Message(MessageDialog {
@@ -2211,7 +2269,8 @@ impl CapyDeckApp {
         let start = match &purpose {
             PickerPurpose::ImportDesktop => {
                 // Start in the user's application folder when it exists, but
-                // the picker can navigate anywhere.
+                // the picker can navigate anywhere (including the Desktop
+                // quick-access button).
                 let apps = self.paths.data_home.join("applications");
                 if apps.is_dir() {
                     apps
@@ -2219,6 +2278,20 @@ impl CapyDeckApp {
                     self.paths.home.clone()
                 }
             }
+            PickerPurpose::RyujinxBinary => {
+                // Continue in the folder of an already configured binary so
+                // replacing it does not require navigating from scratch.
+                Path::new(self.admin.managed_program.trim())
+                    .parent()
+                    .filter(|parent| parent.is_dir())
+                    .map(Path::to_path_buf)
+                    .unwrap_or_else(|| self.paths.home.clone())
+            }
+            PickerPurpose::RyujinxGame => Path::new(self.admin.managed_game.trim())
+                .parent()
+                .filter(|parent| parent.is_dir())
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| self.paths.home.clone()),
             PickerPurpose::SearchDirectory => self.paths.home.clone(),
             _ => {
                 let pictures = self.paths.home.join("Pictures");
@@ -2312,6 +2385,28 @@ impl CapyDeckApp {
             Overlay::Picker(state) => state.purpose.clone(),
             _ => return,
         };
+        if purpose.is_admin_path() && !picker_file_allowed(&purpose, &path) {
+            let message = self.t("app-picker-file-type").to_owned();
+            if let Overlay::Picker(state) = &mut self.overlay {
+                state.error = Some(message);
+            }
+            return;
+        }
+        match &purpose {
+            PickerPurpose::RyujinxBinary => {
+                self.admin.managed_program = path.to_string_lossy().to_string();
+                self.overlay = Overlay::None;
+                self.notify_key("app-ryujinx-program-selected");
+                return;
+            }
+            PickerPurpose::RyujinxGame => {
+                self.admin.managed_game = path.to_string_lossy().to_string();
+                self.overlay = Overlay::None;
+                self.notify_key("app-ryujinx-game-selected");
+                return;
+            }
+            _ => {}
+        }
         if purpose == PickerPurpose::ImportDesktop {
             self.load_import_file(path);
             return;
@@ -2428,7 +2523,9 @@ impl CapyDeckApp {
                 self.save_library();
                 Ok(self.tf("app-profile-background-updated", &[("name", name.into())]))
             }
-            PickerPurpose::ImportDesktop => unreachable!(),
+            PickerPurpose::ImportDesktop
+            | PickerPurpose::RyujinxBinary
+            | PickerPurpose::RyujinxGame => unreachable!(),
         }
     }
 
@@ -3450,6 +3547,7 @@ impl CapyDeckApp {
                 self.open_menu();
             }
             NavAction::PrevProfile | NavAction::NextProfile => {}
+            NavAction::X | NavAction::Y => {}
         }
     }
 
@@ -3496,6 +3594,9 @@ impl CapyDeckApp {
                 }
                 NavAction::Menu => self.open_menu(),
                 NavAction::PrevProfile | NavAction::NextProfile => self.open_profiles(),
+                // X/Y are contextual shortcuts; the library has no action for
+                // them yet, so they do not change focus or launch a game.
+                NavAction::X | NavAction::Y => {}
             },
             Screen::Profiles => match action {
                 NavAction::Left | NavAction::Up | NavAction::PrevProfile => {
@@ -3519,6 +3620,7 @@ impl CapyDeckApp {
                     self.screen = Screen::Library;
                 }
                 NavAction::Menu => self.open_menu(),
+                NavAction::X | NavAction::Y => {}
             },
             Screen::Admin => self.handle_admin_controller_nav(ctx, action),
         }
@@ -3607,29 +3709,36 @@ impl CapyDeckApp {
                 }
             },
             Overlay::Import(mut state) => match action {
+                // The list scrolls vertically; the action bar below it is a
+                // horizontal row, so Left/Right moves between its buttons.
                 NavAction::Up => {
-                    if state.focus_actions {
-                        state.action_index = state.action_index.saturating_sub(1);
-                    } else {
+                    if !state.focus_actions {
                         state.selected = state.selected.saturating_sub(1);
                     }
                     self.overlay = Overlay::Import(state);
                 }
                 NavAction::Down => {
-                    if state.focus_actions {
-                        state.action_index = (state.action_index + 1).min(2);
-                    } else if !state.entries.is_empty() {
+                    if !state.focus_actions && !state.entries.is_empty() {
                         state.selected = (state.selected + 1).min(state.entries.len() - 1);
                     }
                     self.overlay = Overlay::Import(state);
                 }
                 NavAction::Left => {
-                    state.focus_actions = false;
+                    import_action_left(&mut state.focus_actions, &mut state.action_index);
                     self.overlay = Overlay::Import(state);
                 }
                 NavAction::Right => {
-                    state.focus_actions = true;
+                    import_action_right(&mut state.focus_actions, &mut state.action_index);
                     self.overlay = Overlay::Import(state);
+                }
+                NavAction::X => {
+                    self.open_import_file_picker();
+                }
+                NavAction::Y => {
+                    state.loading = true;
+                    state.error = None;
+                    self.overlay = Overlay::Import(state);
+                    self.rescan_discovery();
                 }
                 NavAction::Confirm => {
                     if state.focus_actions {
@@ -3681,6 +3790,19 @@ impl CapyDeckApp {
                 NavAction::Right => {
                     self.overlay = Overlay::Picker(state);
                     self.picker_activate_selected();
+                }
+                // Quick access without leaving the list: X = home,
+                // Y = real XDG desktop folder. This makes a `.desktop` file
+                // that was just created on the desktop reachable immediately.
+                NavAction::X => {
+                    self.overlay = Overlay::Picker(state);
+                    self.picker_navigate(self.paths.home.clone());
+                }
+                NavAction::Y => {
+                    self.overlay = Overlay::Picker(state);
+                    if let Some(desktop) = self.paths.desktop_dir() {
+                        self.picker_navigate(desktop);
+                    }
                 }
                 NavAction::Confirm => {
                     self.overlay = Overlay::Picker(state);
@@ -4307,10 +4429,41 @@ pub fn now_unix() -> u64 {
         .unwrap_or(0)
 }
 
+/// Decide whether a regular file is selectable for the current picker. The
+/// filter is deliberately narrow: the Ryujinx binary picker only lists
+/// executable files, and the game picker only lists known dump extensions.
+fn picker_file_allowed(purpose: &PickerPurpose, path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match purpose {
+        PickerPurpose::ImportDesktop => extension == "desktop",
+        PickerPurpose::RyujinxBinary => path
+            .metadata()
+            .map(|meta| meta.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false),
+        PickerPurpose::RyujinxGame => {
+            matches!(extension.as_str(), "nsp" | "xci" | "nro" | "nsz" | "xcz")
+        }
+        PickerPurpose::Cover(_)
+        | PickerPurpose::Background(_)
+        | PickerPurpose::GlobalBackground
+        | PickerPurpose::Avatar(_)
+        | PickerPurpose::ProfileBackground(_) => {
+            matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "webp")
+        }
+        // Directory-only pickers (search directory) hide files.
+        PickerPurpose::SearchDirectory => false,
+    }
+}
+
 pub fn refresh_picker(state: &mut FilePickerState, i18n: &I18n) {
     state.entries.clear();
     let dir = state.dir.clone();
-    let filter_desktop = state.purpose == PickerPurpose::ImportDesktop;
     let mut dirs = Vec::new();
     let mut files = Vec::new();
     if let Ok(read_dir) = std::fs::read_dir(&dir) {
@@ -4327,24 +4480,12 @@ pub fn refresh_picker(state: &mut FilePickerState, i18n: &I18n) {
                     path,
                     is_dir: true,
                 });
-            } else {
-                let extension = path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .unwrap_or("")
-                    .to_ascii_lowercase();
-                let allowed = if filter_desktop {
-                    extension == "desktop"
-                } else {
-                    matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "webp")
-                };
-                if allowed {
-                    files.push(PickerEntry {
-                        name,
-                        path,
-                        is_dir: false,
-                    });
-                }
+            } else if picker_file_allowed(&state.purpose, &path) {
+                files.push(PickerEntry {
+                    name,
+                    path,
+                    is_dir: false,
+                });
             }
         }
     } else {
@@ -4366,11 +4507,15 @@ pub fn refresh_picker(state: &mut FilePickerState, i18n: &I18n) {
 mod tests {
     use super::{
         accept_controller_nav, admin_pin_matches, default_visibility_for_profiles,
-        fullscreen_restore_ready, profile_switch_requires_parent, start_is_blocked,
-        take_usage_seconds,
+        fullscreen_restore_ready, import_action_left, import_action_right, picker_file_allowed,
+        profile_switch_requires_parent, refresh_picker, start_is_blocked, take_usage_seconds,
+        FilePickerState, PickerPurpose,
     };
+    use crate::i18n::{I18n, LanguagePreference};
     use crate::model::{AdminSecrets, Profile};
     use crate::timekeeping::TimeStatus;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
     #[test]
@@ -4497,5 +4642,106 @@ mod tests {
         assert!(admin_pin_matches(&profiles, &secrets, "4711"));
         assert!(!admin_pin_matches(&profiles, &secrets, "1234"));
         assert!(!admin_pin_matches(&profiles, &secrets, "0000"));
+    }
+
+    #[test]
+    fn import_action_buttons_move_horizontally() {
+        let mut focus_actions = false;
+        let mut action_index = 0;
+        import_action_right(&mut focus_actions, &mut action_index);
+        assert!(focus_actions);
+        assert_eq!(action_index, 0);
+        import_action_right(&mut focus_actions, &mut action_index);
+        assert_eq!(action_index, 1);
+        import_action_right(&mut focus_actions, &mut action_index);
+        assert_eq!(action_index, 2);
+        // Clamp at the right edge instead of leaving the row.
+        import_action_right(&mut focus_actions, &mut action_index);
+        assert_eq!(action_index, 2);
+        import_action_left(&mut focus_actions, &mut action_index);
+        assert_eq!(action_index, 1);
+        import_action_left(&mut focus_actions, &mut action_index);
+        assert_eq!(action_index, 0);
+        assert!(focus_actions);
+        // Left from the first button returns to the list.
+        import_action_left(&mut focus_actions, &mut action_index);
+        assert!(!focus_actions);
+        assert_eq!(action_index, 0);
+    }
+
+    #[test]
+    fn picker_filters_ryujinx_binary_and_game_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let executable = tmp.path().join("ryujinx");
+        let plain = tmp.path().join("notes.txt");
+        let game = tmp.path().join("Game.NSP");
+        let image = tmp.path().join("cover.png");
+        fs::write(&executable, b"#!/bin/sh\n").unwrap();
+        fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(&plain, b"text").unwrap();
+        fs::write(&game, b"dump").unwrap();
+        fs::write(&image, b"png").unwrap();
+
+        assert!(picker_file_allowed(
+            &PickerPurpose::RyujinxBinary,
+            &executable
+        ));
+        assert!(!picker_file_allowed(&PickerPurpose::RyujinxBinary, &plain));
+        assert!(!picker_file_allowed(&PickerPurpose::RyujinxBinary, &image));
+        assert!(picker_file_allowed(&PickerPurpose::RyujinxGame, &game));
+        assert!(!picker_file_allowed(
+            &PickerPurpose::RyujinxGame,
+            &executable
+        ));
+        assert!(!picker_file_allowed(&PickerPurpose::ImportDesktop, &game));
+        assert!(!picker_file_allowed(
+            &PickerPurpose::SearchDirectory,
+            &image
+        ));
+    }
+
+    #[test]
+    fn refresh_picker_lists_only_matching_game_and_binary_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let executable = tmp.path().join("ryujinx");
+        let plain = tmp.path().join("notes.txt");
+        let game = tmp.path().join("Game.nsp");
+        fs::write(&executable, b"#!/bin/sh\n").unwrap();
+        fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(&plain, b"text").unwrap();
+        fs::write(&game, b"dump").unwrap();
+        let i18n = I18n::new(LanguagePreference::De);
+
+        let mut game_picker = FilePickerState {
+            purpose: PickerPurpose::RyujinxGame,
+            dir: tmp.path().to_path_buf(),
+            entries: Vec::new(),
+            selected: 0,
+            path_input: String::new(),
+            error: None,
+        };
+        refresh_picker(&mut game_picker, &i18n);
+        let names: Vec<&str> = game_picker
+            .entries
+            .iter()
+            .map(|entry| entry.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["Game.nsp"]);
+
+        let mut binary_picker = FilePickerState {
+            purpose: PickerPurpose::RyujinxBinary,
+            dir: tmp.path().to_path_buf(),
+            entries: Vec::new(),
+            selected: 0,
+            path_input: String::new(),
+            error: None,
+        };
+        refresh_picker(&mut binary_picker, &i18n);
+        let names: Vec<&str> = binary_picker
+            .entries
+            .iter()
+            .map(|entry| entry.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["ryujinx"]);
     }
 }

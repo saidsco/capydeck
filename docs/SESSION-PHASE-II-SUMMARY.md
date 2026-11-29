@@ -5,10 +5,12 @@ Status: Phase-II-Research abgeschlossen für die geprüften Backends. Die
 Session Foundation ist inzwischen als **0.6.1** umgesetzt (POC); die
 Zeitkonten-Ablösung bleibt weiterhin offen.
 
-Produktstatus: Der aktuelle Release ist **CapyDeck 0.6.1**. Die Umbenennung
+Produktstatus: Der aktuelle Release ist **CapyDeck 0.6.2**. Die Umbenennung
 von CouchDeck zu CapyDeck ist abgeschlossen; die Session Foundation
 (GameSessionManager, systemd-Unit + Subreaper, Shadow-Zeit, Managed Ryujinx POC)
-ist umgesetzt. Bazzite-Abnahme und vollständige Spielverläufe bleiben offen.
+ist umgesetzt. 0.6.2 ergänzt die Bazzite-/Atomic-taugliche
+Controller-Home-Berechtigung und `--diagnose-controller`. Bazzite-Abnahme und
+vollständige Spielverläufe bleiben offen.
 
 Diese Phase hatte das Ziel, eine belastbare technische Grundlage für den
 GameSessionManager und sessionbasierte Kinder-Zeitkontingente zu schaffen.
@@ -156,7 +158,7 @@ Legende: ✅ nachgewiesen, ⚠️ eingeschränkt/offen, ❌ nicht möglich.
 - Shadow-Zeitmessung parallel zur bestehenden Messung.
 - Keine automatische Terminierung.
 
-### Zeitkonten-Härtung (0.6.2)
+### Zeitkonten-Härtung (0.6.3)
 
 - Session-Zeit für Direct/Managed aktivieren.
 - Kompatibilitätsmodus für nicht owning-fähige Backends.
@@ -165,7 +167,7 @@ Legende: ✅ nachgewiesen, ⚠️ eingeschränkt/offen, ❌ nicht möglich.
 - Shadow-Vergleich dokumentieren.
 - Datenmodell Schema 2 (`used_seconds_actual` statt gekapptem Wert).
 
-### Kontrollierte Beendigung (0.6.3)
+### Kontrollierte Beendigung (0.6.4)
 
 - Steam-/Prism-Graceful-Stop für verifizierte Fälle.
 - Notfall-Stop optional und bestätigt.

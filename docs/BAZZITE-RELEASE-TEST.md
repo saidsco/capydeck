@@ -17,6 +17,20 @@ sha256sum -c SHA256SUMS --ignore-missing
 Nur die heruntergeladenen Dateien werden geprüft; `--ignore-missing` erlaubt
 einen Test von AppImage und Archiv getrennt.
 
+## 0.6.2 Controller-Home-Kompatibilität – Bazzite Abnahme (offen)
+
+- [ ] `capydeck --diagnose-controller=30` zeigt `Gamepad-Zugriff: Ok` und das erwartete Eventgerät
+- [ ] Bei `PermissionDenied`: `ujust add-user-to-input-group add` bzw. Bazzite Portal → Tweak System, danach Neuanmeldung
+- [ ] Keine manuellen `/etc/group`-Änderungen durch CapyDeck; kein Root-Start von CapyDeck
+- [ ] Start+Select 2 s löst `HomeAction::ActivateCapyDeck` aus; Aktivierungsergebnis wird angezeigt
+- [ ] Steam Input/InputPlumber-Konflikt wird als Geräteöffnungsfehler (`EBUSY`/`EACCES`) sichtbar
+- [ ] Ryujinx: „Durchsuchen …“ für Programmdatei zeigt nur ausführbare Dateien
+- [ ] Ryujinx: „Durchsuchen …“ für Spieldatei zeigt `.nsp`/`.xci`/`.nro`/`.nsz`/`.xcz`
+- [ ] `.desktop`-Picker: Y öffnet den Schreibtisch, X das Home-Verzeichnis
+- [ ] Import-Aktionsleiste: Links/Rechts wechselt zwischen den drei Buttons
+- [ ] Import: X öffnet die Dateiauswahl, Y startet die Discovery neu
+- [ ] Anleitung: [`BAZZITE-CONTROLLER-HOME.md`](BAZZITE-CONTROLLER-HOME.md)
+
 ## 0.6.1 Session Foundation – Bazzite Abnahme (offen)
 
 - [ ] Admin → Integrationen: Managed Ryujinx-Eintrag mit absolutem Binary-/Spielpfad anlegen

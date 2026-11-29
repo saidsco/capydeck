@@ -483,6 +483,17 @@ fn draw_picker(ctx: &egui::Context, app: &mut CapyDeckApp, mut state: FilePicker
             {
                 action = Some(OverlayAction::PickerNavigate(downloads));
             }
+            if let Some(desktop) = app.paths.desktop_dir() {
+                if ui
+                    .add_sized(
+                        Vec2::new(170.0 * scale, 38.0 * scale),
+                        secondary_button(app.t("dialog-picker-desktop")),
+                    )
+                    .clicked()
+                {
+                    action = Some(OverlayAction::PickerNavigate(desktop));
+                }
+            }
             let apps = app.paths.data_home.join("applications");
             if apps.is_dir()
                 && ui

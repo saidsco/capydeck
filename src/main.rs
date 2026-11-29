@@ -1,9 +1,11 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use capydeck::app::{AppOptions, CapyDeckApp};
+use capydeck::model::Settings;
 use capydeck::paths::XdgPaths;
-use capydeck::{activation, home, instance, logging, permissions, session, storage};
+use capydeck::{activation, controller, home, instance, logging, permissions, session, storage};
 
 const USAGE: &str = "\
 CapyDeck – familienfreundlicher, controller-first Spiele-Launcher
@@ -24,6 +26,7 @@ OPTIONEN:
     --setup-input-permissions  Benutzer zur Gruppe input hinzufügen (Controller-Home)
     --yes                   Bestätigung für --setup-input-permissions überspringen
     --diagnose-window       Fokus-/Minimierungswechsel ausführlicher loggen
+    --diagnose-controller[=SEKUNDEN]  Controller-, Geräte- und Home-Chord-Diagnose
     --version               Version anzeigen
     -h, --help              Diese Hilfe anzeigen
 
@@ -53,7 +56,16 @@ fn run() -> Result<(), String> {
     let mut setup_input_permissions = false;
     let mut assume_yes = false;
     let mut diagnose_window = false;
+    let mut diagnose_controller = false;
+    let mut diagnose_controller_seconds: Option<u64> = None;
     for arg in std::env::args().skip(1) {
+        if let Some(value) = arg.strip_prefix("--diagnose-controller=") {
+            diagnose_controller = true;
+            diagnose_controller_seconds = Some(value.parse().map_err(|_| {
+                format!("Ungültige Sekundenangabe für --diagnose-controller: {value}")
+            })?);
+            continue;
+        }
         match arg.as_str() {
             "--windowed" => windowed = true,
             "--no-controller" => no_controller = true,
@@ -65,6 +77,7 @@ fn run() -> Result<(), String> {
             "--setup-input-permissions" => setup_input_permissions = true,
             "--yes" => assume_yes = true,
             "--diagnose-window" => diagnose_window = true,
+            "--diagnose-controller" => diagnose_controller = true,
             "--version" | "-V" => {
                 println!("capydeck {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
@@ -75,6 +88,31 @@ fn run() -> Result<(), String> {
             }
             other => return Err(format!("Unbekannte Option '{other}'.\n\n{USAGE}")),
         }
+    }
+
+    #[cfg(unix)]
+    if unsafe { libc::geteuid() } == 0 {
+        return Err(
+            "CapyDeck darf nicht als root gestartet werden. Bitte als normaler Desktop-Benutzer ausführen."
+                .to_owned(),
+        );
+    }
+
+    if diagnose_controller {
+        let paths = XdgPaths::discover().map_err(|err| err.to_string())?;
+        logging::init(&paths.log_path());
+        let settings = match storage::load_settings(&paths) {
+            capydeck::storage::SettingsLoad::Loaded(settings) => settings,
+            _ => Settings::default(),
+        };
+        return controller::run_diagnostic(
+            paths,
+            controller::HomeConfig {
+                enabled: settings.controller_home_enabled,
+                chord: settings.controller_home_chord,
+            },
+            diagnose_controller_seconds.map(Duration::from_secs),
+        );
     }
 
     let launcher_actions = install_home_launcher as u8 + remove_home_launcher as u8;
@@ -231,43 +269,78 @@ fn setup_input_permissions_cli(assume_yes: bool) -> Result<(), String> {
     use std::io::IsTerminal;
 
     let status = permissions::input_group_status();
+    let access = permissions::input_access_status();
     println!(
-        "Controller-Home / /dev/input: {}",
-        match status {
-            permissions::InputGroupStatus::Active => "Gruppe input ist aktiv.",
-            permissions::InputGroupStatus::ConfiguredNeedsRelogin =>
-                "Gruppe input ist zugewiesen; bitte ab- und wieder anmelden.",
-            permissions::InputGroupStatus::Missing => "Gruppe input fehlt für diesen Benutzer.",
-            permissions::InputGroupStatus::GroupMissing => "Die Gruppe input existiert nicht.",
-            permissions::InputGroupStatus::Unknown => "Status unbekannt.",
-        }
+        "Controller-Home / /dev/input: Gruppe={:?}, Gerätezugriff={:?}, atomic={}, bazzite={}",
+        status,
+        access,
+        permissions::is_atomic_system(),
+        permissions::is_bazzite()
     );
+    let devices = permissions::gamepad_devices();
+    if devices.is_empty() {
+        println!("Gamepad-Eventgeräte: keine erkannt.");
+    } else {
+        for device in devices {
+            println!(
+                "  {} name={:?} virtuell={} lesbar={} fehler={:?}",
+                device.event_path.display(),
+                device.name,
+                device.virtual_device,
+                device.readable,
+                device.error
+            );
+        }
+    }
 
+    if access == permissions::InputAccessStatus::Ok {
+        println!("Gamepad-Gerätezugriff ist bereits aktiv; keine Änderung nötig.");
+        return Ok(());
+    }
     match status {
-        permissions::InputGroupStatus::Active => return Ok(()),
+        permissions::InputGroupStatus::Active => {
+            if access == permissions::InputAccessStatus::NoGamepad {
+                println!("Gruppe input ist aktiv; es wurde kein Gamepad zum Prüfen gefunden.");
+                return Ok(());
+            }
+            return Err(
+                "Die Gruppe input ist aktiv, aber der Zugriff auf die Gamepad-Geräte ist verweigert. Bitte udev/uaccess/Seat-Berechtigungen prüfen; eine weitere Gruppenänderung hilft nicht."
+                    .to_owned(),
+            );
+        }
         permissions::InputGroupStatus::ConfiguredNeedsRelogin => {
             println!(
-                "Bitte einmal abmelden und neu anmelden; danach ist Controller-Home verfügbar."
+                "Gruppe input ist konfiguriert, aber noch nicht wirksam. Bitte einmal ab- und wieder anmelden."
             );
             return Ok(());
         }
-        permissions::InputGroupStatus::GroupMissing | permissions::InputGroupStatus::Unknown => {
+        permissions::InputGroupStatus::GroupMissing if !permissions::is_bazzite() => {
             return Err(
-                "Die input-Gruppe kann auf diesem System nicht eingerichtet werden.".to_owned(),
-            )
+                "Die Gruppe input ist weder über getent noch in /etc/group oder /usr/lib/group definiert."
+                    .to_owned(),
+            );
         }
-        permissions::InputGroupStatus::Missing => {}
+        permissions::InputGroupStatus::Unknown => {
+            return Err("Die aktuellen Benutzergruppen konnten nicht gelesen werden.".to_owned());
+        }
+        permissions::InputGroupStatus::Missing | permissions::InputGroupStatus::GroupMissing => {}
     }
 
     if !assume_yes {
         if !std::io::stdin().is_terminal() {
             return Err(
-                "Kein Terminal für die Bestätigung. Aufruf mit --setup-input-permissions --yes oder manuell als Admin: sudo usermod -aG input <benutzer>".to_owned(),
+                "Kein Terminal für die Bestätigung. Aufruf mit --setup-input-permissions --yes oder manuell über Bazzite Portal/ujust bzw. usermod.".to_owned(),
             );
         }
-        println!(
-            "CapyDeck benötigt Lesezugriff auf Gamepad-Geräte. Dafür wird der Benutzer zur Gruppe 'input' hinzugefügt.\nDies ist eine einmalige Systemänderung und erfordert Admin-Rechte. Danach ist eine Neuanmeldung nötig."
-        );
+        if permissions::is_bazzite() && permissions::ujust_available() {
+            println!(
+                "CapyDeck verwendet auf Bazzite den offiziellen Weg `ujust add-user-to-input-group add` (Bazzite Portal → Tweak System → Add input to user groups)."
+            );
+        } else {
+            println!(
+                "CapyDeck benötigt Lesezugriff auf Gamepad-Geräte. Dafür wird der Benutzer zur Gruppe 'input' hinzugefügt.\nDies ist eine einmalige Systemänderung und erfordert Admin-Rechte. Danach ist eine Neuanmeldung nötig."
+            );
+        }
         println!("Jetzt hinzufügen? [y/N] ");
         let mut answer = String::new();
         std::io::stdin()
@@ -284,12 +357,13 @@ fn setup_input_permissions_cli(assume_yes: bool) -> Result<(), String> {
 
     match permissions::setup_input_group()? {
         permissions::SetupOutcome::AlreadyActive => {
-            println!("Gruppe input ist bereits aktiv.");
+            println!("Gamepad-Gerätezugriff ist bereits aktiv.");
         }
         permissions::SetupOutcome::AddedNeedsRelogin => {
             println!("Benutzer wurde zur Gruppe input hinzugefügt. Bitte ab- und wieder anmelden.");
         }
     }
+    println!("Nach der Neuanmeldung mit `capydeck --diagnose-controller` prüfen.");
     Ok(())
 }
 

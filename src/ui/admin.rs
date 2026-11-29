@@ -1513,21 +1513,45 @@ fn draw_integrations(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale
                             .size(12.5 * scale)
                             .color(MUTED),
                     );
-                    let program_response = ui.add(
-                        TextEdit::singleline(&mut app.admin.managed_program)
-                            .desired_width((760.0 * scale).min(ui.available_width())),
-                    );
-                    note_focus(&program_response, &mut focus);
+                    ui.horizontal(|ui| {
+                        let field_width =
+                            (560.0 * scale).min((ui.available_width() - 200.0 * scale).max(180.0));
+                        let response = ui.add(
+                            TextEdit::singleline(&mut app.admin.managed_program)
+                                .desired_width(field_width),
+                        );
+                        note_focus(&response, &mut focus);
+                        let browse = ui.add_sized(
+                            Vec2::new(190.0 * scale, 30.0 * scale),
+                            secondary_button(app.t("admin-ryujinx-browse")),
+                        );
+                        note_focus(&browse, &mut focus);
+                        if browse.clicked() {
+                            app.open_picker(PickerPurpose::RyujinxBinary);
+                        }
+                    });
                     ui.label(
                         RichText::new(app.t("admin-ryujinx-game"))
                             .size(12.5 * scale)
                             .color(MUTED),
                     );
-                    let game_response = ui.add(
-                        TextEdit::singleline(&mut app.admin.managed_game)
-                            .desired_width((760.0 * scale).min(ui.available_width())),
-                    );
-                    note_focus(&game_response, &mut focus);
+                    ui.horizontal(|ui| {
+                        let field_width =
+                            (560.0 * scale).min((ui.available_width() - 200.0 * scale).max(180.0));
+                        let response = ui.add(
+                            TextEdit::singleline(&mut app.admin.managed_game)
+                                .desired_width(field_width),
+                        );
+                        note_focus(&response, &mut focus);
+                        let browse = ui.add_sized(
+                            Vec2::new(190.0 * scale, 30.0 * scale),
+                            secondary_button(app.t("admin-ryujinx-browse")),
+                        );
+                        note_focus(&browse, &mut focus);
+                        if browse.clicked() {
+                            app.open_picker(PickerPurpose::RyujinxGame);
+                        }
+                    });
                     ui.label(
                         RichText::new(app.t("admin-ryujinx-title-label"))
                             .size(12.5 * scale)
@@ -1863,6 +1887,7 @@ fn draw_settings(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f3
                             .color(MUTED),
                     );
                     let permission = app.input_group_status;
+                    let access = app.input_access;
                     ui.label(
                         RichText::new(app.tf(
                             "admin-controller-home-permission",
@@ -1874,6 +1899,19 @@ fn draw_settings(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f3
                         } else {
                             WARNING
                         }),
+                    );
+                    ui.label(
+                        RichText::new(app.tf(
+                            "admin-controller-home-device",
+                            &[("access", app.t(access.label_key()).into())],
+                        ))
+                        .size(11.5 * scale)
+                        .color(if access.is_ok() { OK } else { WARNING }),
+                    );
+                    ui.label(
+                        RichText::new(app.t("admin-controller-home-diagnose"))
+                            .size(11.0 * scale)
+                            .color(MUTED),
                     );
                     ui.label(
                         RichText::new(app.t("admin-controller-home-chord"))

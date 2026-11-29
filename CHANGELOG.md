@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.6.2 – 2026-11-29
+
+### Bazzite Controller-Home Compatibility
+
+- Fedora-Atomic/Bazzite-Erkennung und Nutzung des offiziellen `ujust add-user-to-input-group add`-Wegs (Bazzite Portal → Tweak System → Add input to user groups).
+- Systemgruppen in `/usr/lib/group` bzw. `/lib/group` werden berücksichtigt; CapyDeck bearbeitet `/etc/group` nicht selbst.
+- Gruppenänderungen werden nach dem Befehl über die konfigurierte und die effektive Gruppenmitgliedschaft verifiziert; keine Erfolgsmeldung bei unbestätigter Änderung.
+- Zwischen konfigurierter und wirksamer Mitgliedschaft wird unterschieden.
+- Gamepad-Berechtigungen werden über tatsächlichen Lesezugriff auf erkannte Eventgeräte geprüft; eine uaccess-ACL reicht aus, Gruppenmitgliedschaft ist kein Beweis.
+- `--diagnose-controller[=SEKUNDEN]`: Controller-/Eventgeräte, physisch/virtuell, Lesezugriff, Öffnungsfehler, Home-Chord/Haltezeit, HomeAction und Aktivierungsergebnis.
+- Diagnose liest keine Tastatureingaben, öffnet nur Gamepad-Geräte und dokumentiert mögliche Steam-Input-/InputPlumber-Konflikte.
+- CapyDeck verweigert den Start als root.
+- Keine exklusiven Controller-Grabs, keine virtuellen Controller, keine Eingabeinjektion, kein Root-Daemon; Session-Supervisor-Architektur unverändert.
+- Ryujinx-Verwaltung: „Durchsuchen“-Dialoge für Programmdatei (nur ausführbare Dateien) und Spieldatei (`.nsp`, `.xci`, `.nro`, `.nsz`, `.xcz`).
+- `.desktop`-Import: Schnellzugriff auf den echten XDG-Schreibtisch; X öffnet die Dateiauswahl, Y startet die Discovery neu.
+- Import-Aktionsleiste: Links/Rechts wechselt zwischen „Importieren“, „Andere Datei“ und „Abbrechen“ statt Hoch/Runter.
+- Controller: X/Y (West/North) als kontextuelle Zweitaktionen in Import- und Dateiauswahldialogen.
+
+### Tests / Doku
+
+- Neue Unit-Tests für `/proc/bus/input/devices`, virtuelle Gamepads, Gerätezugriffsklassifikation, Atomic-/Bazzite-Erkennung und Gruppen-Dateien.
+- 99 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests (105 gesamt).
+- Bazzite-Anleitung: `docs/BAZZITE-CONTROLLER-HOME.md`.
+- Bazzite-Ausführung bleibt offen; die Anleitung ist für den Betreiber vorbereitet.
+
+
 ## 0.6.1 – 2026-11-28
 
 ### Session Foundation

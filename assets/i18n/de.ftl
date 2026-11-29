@@ -184,6 +184,12 @@ admin-controller-home = Controller-Home aktiv
 admin-controller-home-hint = Global während CapyDeck läuft; 2 Sekunden halten. Benötigt Lesezugriff auf Gamepad-Geräte (/dev/input).
 admin-controller-home-chord = Home-Kombination
 admin-controller-home-permission = /dev/input-Berechtigung: { $status }
+admin-controller-home-device = Gamepad-Gerätezugriff: { $access }
+admin-controller-home-diagnose = Diagnose: capydeck --diagnose-controller
+permission-device-ok = funktioniert
+permission-device-no-gamepad = kein Gamepad gefunden
+permission-device-denied = verweigert
+permission-device-unknown = unbekannt
 admin-controller-home-permission-hint = Einmalig einrichten: capydeck --setup-input-permissions (danach Neuanmeldung).
 permission-input-active = aktiv
 permission-input-configured = zugewiesen; Neuanmeldung nötig
@@ -231,10 +237,10 @@ dialog-tryexec = TryExec: { $value }
 dialog-workdir = Arbeitsverzeichnis: { $value }
 dialog-choose-app = Wähle links eine Anwendung.
 dialog-import = Importieren  (A)
-dialog-other-file = Andere Datei wählen ...
+dialog-other-file = Andere Datei wählen ...  (X)
 dialog-cancel = Abbrechen  (B)
-dialog-import-hint = D-Pad: Liste wählen  ·  Rechts: Aktionen  ·  Links: zurück zur Liste  ·  A importiert
-dialog-picker-hint = A öffnet Ordner/Datei  ·  Links: übergeordnet  ·  B abbrechen
+dialog-import-hint = Hoch/Runter: Liste  ·  Rechts: Aktionen  ·  Links/Rechts: Aktion wählen  ·  A importiert  ·  X andere Datei  ·  Y neu suchen
+dialog-picker-hint = A öffnet Ordner/Datei  ·  Links: übergeordnet  ·  X: Home  ·  Y: Schreibtisch  ·  B abbrechen
 dialog-picker-parent = Übergeordnet
 dialog-picker-open = Öffnen
 dialog-picker-empty = Keine passenden Einträge in diesem Ordner.
@@ -306,6 +312,10 @@ picker-profile-background = Profil-Hintergrund auswählen
 
 picker-desktop = Desktop-Datei auswählen
 
+picker-ryujinx-binary = Ryujinx-Programmdatei auswählen
+
+picker-ryujinx-game = Ryujinx-Spieldatei auswählen
+
 confirm-power-message = Alle laufenden Anwendungen und Spiele werden beendet. CapyDeck übergibt den Befehl an systemd.
 
 confirm-reboot-title = System neu starten?
@@ -332,9 +342,11 @@ power-error-message = systemctl konnte nicht ausgeführt werden: { $detail }
 
 power-disconnected = Der System-Thread wurde unerwartet beendet.
 
-dialog-picker-home = Home
+dialog-picker-home = Home  (X)
 
 dialog-picker-downloads = Downloads
+
+dialog-picker-desktop = Schreibtisch  (Y)
 
 dialog-picker-apps = Anwendungen
 
@@ -393,6 +405,8 @@ app-already-imported = Dieser Desktop-Eintrag ist bereits in der Bibliothek.
 app-imported = Importiert: { $name }
 
 app-picker-no-directory = Kein Verzeichnis: { $path }
+
+app-picker-file-type = Diese Datei entspricht nicht dem erwarteten Dateityp für diesen Auswahldialog.
 
 app-picker-path-not-found = Pfad nicht gefunden: { $path }
 
@@ -643,7 +657,7 @@ dialog-source = Quelle: { $source } · { $root } · ID: { $id }
 
 dialog-not-in-menu = Nicht im aktuellen Desktop-Menü sichtbar (z. B. NoDisplay, Hidden oder OnlyShowIn/NotShowIn). Ein bewusster Import durch den Admin bleibt möglich.
 
-dialog-picker-directory-hint = A öffnet Ordner · Links: übergeordnet · Start: diesen Ordner verwenden · B abbrechen
+dialog-picker-directory-hint = A öffnet Ordner · Links: übergeordnet · X: Home · Y: Schreibtisch · Start: diesen Ordner verwenden · B abbrechen
 
 dialog-picker-use-directory = Diesen Ordner verwenden  (Start)
 
@@ -661,7 +675,7 @@ admin-autostart-remove = Autostart-Datei entfernen
 
 permission-title = Controller-Home
 permission-heading = Lesezugriff auf Gamepad-Geräte einrichten
-permission-message = Für die globale Home-Kombination benötigt CapyDeck Lesezugriff auf /dev/input. Der Benutzer kann dafür zur Gruppe „input“ hinzugefügt werden. Das erfordert eine einmalige Admin-Bestätigung und danach eine Neuanmeldung. Es wird kein Daemon installiert und der Controller nicht exklusiv belegt.
+permission-message = Für die globale Home-Kombination benötigt CapyDeck Lesezugriff auf Gamepad-Eventgeräte. Eine uaccess-ACL der aktiven Sitzung reicht aus; andernfalls kann der Benutzer zur Gruppe „input“ hinzugefügt werden. Auf Bazzite nutzt CapyDeck den offiziellen Weg „Add input to user groups“ (ujust add-user-to-input-group). Das erfordert eine einmalige Admin-Bestätigung und danach eine Neuanmeldung. Es wird kein Daemon installiert und der Controller nicht exklusiv belegt.
 permission-setup = Jetzt einrichten  (A)
 permission-later = Später  (B)
 permission-waiting = Berechtigung wird eingerichtet ...
@@ -670,7 +684,10 @@ permission-waiting = Berechtigung wird eingerichtet ...
 admin-ryujinx-title = Verwaltetes Ryujinx (POC)
 admin-ryujinx-hint = Erzeugt eine CapyDeck-verwaltete Ryujinx-Sitzung mit gemeinsamem Config-Root. Das Spiel wird über den Session-Supervisor gestartet, nicht über GIO/Exec.
 admin-ryujinx-program = Ryujinx-Binary (absoluter Pfad)
-admin-ryujinx-game = Spieldatei (.nsp/.xci, absoluter Pfad)
+admin-ryujinx-game = Spieldatei (.nsp/.xci/.nro, absoluter Pfad)
 admin-ryujinx-title-label = Bibliothekstitel (optional)
 admin-ryujinx-create = Verwalteten Eintrag anlegen
 admin-ryujinx-created = Verwalteter Ryujinx-Eintrag angelegt: { $title }
+admin-ryujinx-browse = Durchsuchen ...
+app-ryujinx-program-selected = Ryujinx-Programmpfad ausgewählt.
+app-ryujinx-game-selected = Ryujinx-Spielpfad ausgewählt.

@@ -235,8 +235,9 @@ Offen:
 - Bazzite KDE/Wayland-Abnahme.
 - Vollständiger Ryujinx-Spielverlauf mit Controller, Speichern/Laden.
 - Reale UI-/Home-Menü-Interaktion auf Zielhardware.
-- 0.6.2: Zeitkonten-Härtung, Suspend/Neustart, strikter Modus.
-- 0.6.3: kontrollierte Beendigung/Notfall.
+- 0.6.2: Controller-Home-Kompatibilität (veröffentlicht).
+- 0.6.3: Zeitkonten-Härtung, Suspend/Neustart, strikter Modus.
+- 0.6.4: kontrollierte Beendigung/Notfall.
 
 ## 4. Session-Modell und Identität
 
@@ -568,7 +569,17 @@ GameSessionManager (eigener Thread/Event-Loop)
   der bestehenden Messung.
 - Keine automatische Terminierung.
 
-### 0.6.2 – Zeitkonten-Härtung
+### 0.6.2 – Controller-Home-Kompatibilität (veröffentlicht)
+
+- Fedora-Atomic-/Bazzite-Erkennung und offizieller `ujust`-Weg.
+- `/usr/lib/group`-Bewusstsein, verifizierte Gruppenänderung, konfiguriert vs. effektiv.
+- Tatsächlicher Gamepad-Eventgerätezugriff statt Gruppenbeweis.
+- `--diagnose-controller` mit Geräten/Chord/Aktivierung.
+- Root-Start verweigert; keine exklusiven Grabs oder Eingabeinjection.
+- Session-Supervisor unverändert; Details:
+  [`BAZZITE-CONTROLLER-HOME.md`](BAZZITE-CONTROLLER-HOME.md).
+
+### 0.6.3 – Zeitkonten-Härtung
 
 - Session-Zeitmessung für Direct/Managed aktivieren.
 - Supervisor-Crash-/UI-Crash-Recovery und `TrackingLost`-Policy.
@@ -579,7 +590,7 @@ GameSessionManager (eigener Thread/Event-Loop)
 - Shadow-Vergleich dokumentieren.
 - Optional: nur eine Session pro Kinderprofil.
 
-### 0.6.3 – Kontrollierte Beendigung
+### 0.6.4 – Kontrollierte Beendigung
 
 - Reguläres Schließen für verifizierte Steam-/Prism-Fälle.
 - SIGTERM/Unit-Stop als zweite Ebene; SIGKILL/Notfall optional und bestätigt.

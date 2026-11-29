@@ -5,6 +5,24 @@ Legende:
 - `[~]` implementiert; Prüfung auf Bazzite-Zielhardware steht aus
 - `[ ]` nicht umgesetzt oder nicht geprüft
 
+## 0.6.2 Bazzite Controller-Home (29. November 2026)
+
+- [x] Fedora-Atomic-/Bazzite-Erkennung; offizieller `ujust add-user-to-input-group add`-Weg bevorzugt.
+- [x] Gruppen in `/etc/group`, `/usr/lib/group`, `/lib/group` werden berücksichtigt; keine eigenen `/etc/group`-Schreibzugriffe.
+- [x] Konfigurierte/effektive Gruppenmitgliedschaft getrennt und nach der Einrichtung verifiziert.
+- [x] Gamepad-Zugriff über tatsächliches Öffnen der Eventgeräte; uaccess-ACL ausreichend.
+- [x] `--diagnose-controller[=SEKUNDEN]` mit Geräten, physisch/virtuell, Fehlern, Chord/Haltezeit, HomeAction und Aktivierung.
+- [x] Keine Tastatur-Logs, keine exklusiven Grabs, keine virtuellen Controller, keine Eingabeinjektion.
+- [x] Root-Start wird verweigert.
+- [x] Ryujinx-Programm-/Spieldatei-Auswahl mit Dateifiltern.
+- [x] `.desktop`-Import mit Schreibtisch-Schnellzugriff und X/Y-Aktionen; Aktionsbuttons mit Links/Rechts.
+- [~] Interaktive Prüfung der neuen Picker/Aktionsleiste mit realem Controller auf Bazzite offen.
+- [x] 105 Tests gesamt: 99 Unit + 2 GIO + 4 Session-Integration.
+- [x] Fedora-42-Release-Build mit Haupt-Binary + Supervisor, `SHA256SUMS`, `--version` 0.6.2, Nicht-Root-Xvfb-Smoke-Test und Archiv-Installation.
+- [x] Root-Start-Test: CapyDeck verweigert den Start als Root.
+- [~] Bazzite-Ausführung der Controller-Diagnose und des Chords offen.
+- [ ] Steam-Input-/InputPlumber-Konflikt auf Bazzite nicht real getestet.
+
 ## 0.6.1 Session Foundation (28. November 2026)
 
 - [x] `GameSession`/`SessionIdentity` und `sessions.json` (Schema 1, atomar).
@@ -39,7 +57,7 @@ Legende:
 - [ ] Reproduzierbarer Build in Distrobox auf passendem Fedora-Release — Befehle dokumentiert, aber nicht auf Bazzite ausgeführt (Entwicklungsumgebung: Manjaro).
 - [x] `cargo fmt --check` erfolgreich.
 - [x] `cargo clippy --all-targets --locked -- -D warnings` erfolgreich.
-- [x] `cargo test --locked` erfolgreich: 91 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests.
+- [x] `cargo test --locked` erfolgreich: 99 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests.
 - [x] `cargo build --release --locked --bins` erfolgreich (Haupt-App + Session-Supervisor).
 - [~] Fullscreen unter KDE/GNOME/XFCE (Wayland/X11) + `--windowed` — Fensterbetrieb auf KDE/Xwayland geprüft; andere Sitzungen offen.
 - [x] Install/Uninstall ohne sudo, kein `rpm-ostree`-Layer — in temporärem `$HOME` getestet.

@@ -299,7 +299,13 @@ Der Manager:
 - Shadow-Zeitmessung aus Supervisor-Ereignissen + Fallback.
 - Keine automatische Terminierung.
 
-### 0.6.2 – Zeitkonten-Härtung
+### 0.6.2 – Controller-Home-Kompatibilität (veröffentlicht)
+
+- Bazzite-/Fedora-Atomic-taugliche `/dev/input`-Berechtigungen.
+- `--diagnose-controller`, tatsächlicher Gamepad-Gerätezugriff.
+- Keine Änderung an Session-Modell, Supervisor oder Beendigungs-Policy.
+
+### 0.6.3 – Zeitkonten-Härtung
 
 - Supervisor-Crash-/UI-Crash-Recovery.
 - `TrackingLost`-Policy, konservative Zeitmessung.
@@ -307,7 +313,7 @@ Der Manager:
 - Warnungen, Grace Period, Startsperre.
 - Shadow-Vergleich.
 
-### 0.6.3 – Kontrollierte Beendigung
+### 0.6.4 – Kontrollierte Beendigung
 
 - Reguläres Fensterschließen für verifizierte Fälle.
 - Unit-Stop/SIGTERM als zweite Ebene.

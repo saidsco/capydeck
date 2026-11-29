@@ -33,7 +33,7 @@ keine Spiele und umgeht keine PIN-/Kinderprüfung.
 Bei einer AppImage-Installation den absoluten AppImage-Pfad verwenden:
 
 ```text
-/home/USER/Applications/CapyDeck-0.6.0-x86_64.AppImage --home
+/home/USER/Applications/CapyDeck-0.6.2-x86_64.AppImage --home
 ```
 
 Optional kann vorher ein Menüeintrag erzeugt werden:
@@ -52,6 +52,26 @@ Befehl gelegt. Genaue Pfade und Beispiele stehen in
 [`WINDOW-ACTIVATION.md`](WINDOW-ACTIVATION.md).
 
 ## Bazzite/KDE-Wayland
+
+### `/dev/input`-Berechtigung
+
+CapyDeck prüft den tatsächlichen Lesezugriff auf die Gamepad-Eventgeräte, nicht
+nur die Gruppenmitgliedschaft. Auf Bazzite ist der offizielle Weg:
+
+```bash
+ujust add-user-to-input-group add
+```
+
+oder **Bazzite Portal → Tweak System → Add input to user groups**. Danach ist
+eine Neuanmeldung erforderlich. `capydeck --setup-input-permissions` nutzt auf
+Bazzite denselben Weg. Details und Fehlerfälle:
+[`BAZZITE-CONTROLLER-HOME.md`](BAZZITE-CONTROLLER-HOME.md).
+
+Diagnose:
+
+```bash
+capydeck --diagnose-controller=30
+```
 
 - Steam Input darf die Kombination als **Desktop-Tastatur** senden.
 - Die Tastenkombination muss von KDE als globaler Kurzbefehl erkannt werden.
@@ -75,12 +95,13 @@ Befehl gelegt. Genaue Pfade und Beispiele stehen in
 
 ## Manueller Test
 
-1. CapyDeck starten, ein Spiel über Steam starten.
-2. Controller-Kombination auslösen.
-3. Erwartung: CapyDeck kommt sichtbar und fokussiert zurück, das Spiel läuft
+1. `capydeck --diagnose-controller=30` starten und Gerätezugriff prüfen.
+2. CapyDeck starten, ein Spiel über Steam starten.
+3. Controller-Kombination auslösen.
+4. Erwartung: CapyDeck kommt sichtbar und fokussiert zurück, das Spiel läuft
    weiter.
-4. CapyDeck über die Taskleiste minimieren, Kombination erneut auslösen.
-5. Erwartung: Rückkehr ohne Maus-Hover; auf KDE/Wayland ggf.
+5. CapyDeck über die Taskleiste minimieren, Kombination erneut auslösen.
+6. Erwartung: Rückkehr ohne Maus-Hover; auf KDE/Wayland ggf.
    `--diagnose-window` und das Log prüfen.
 
 Offen: echter Test mit dem verwendeten Controller/Steam-Input-Layout auf
