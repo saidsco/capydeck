@@ -1,7 +1,7 @@
 # Session Supervisor – Spike-Ergebnisse
 
 Stand: Phase III, 27. November 2026
-Status: **Research, keine produktive Integration.**
+Status: **Research; Variante C ist in CapyDeck 0.6.1 als Session Foundation umgesetzt.** Bazzite-Abnahme offen.
 Getestet auf Manjaro Linux / KDE Plasma 6.8.2 / Wayland, Kernel 6.18.63,
 systemd 262.
 

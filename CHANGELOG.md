@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.6.1 – 2026-11-28
+
+### Session Foundation
+
+- Neue `GameSession`-/`SessionIdentity`-Struktur und persistente `sessions.json` (Schema 1, atomar).
+- `GameSessionManager` mit eigenem Hintergrund-Thread, Backend-Registry, Capability-Bestätigung und Recovery.
+- Direct/Managed-Backend startet eine transiente systemd-User-Unit:
+  - `Type=exec`
+  - `ExitType=cgroup`
+  - `KillMode=control-group`
+  - Unit-Name `capydeck-<session-id>.service`
+- Eigener `capydeck-session-supervisor` als Subreaper; er liefert JSONL-Ereignisse für Start, Kindprozesse, Exit und Gruppenende.
+- `TrackingLost`-Zustand, wenn der Supervisor fehlt, die systemd-Unit aber weiterläuft; Recovery über Unit/cgroup/Fenster.
+- Keine automatische Terminierung; ein Stopp erfolgt nur nach ausdrücklicher UI-Aktion.
+- Home-Menü bei laufender Sitzung: „Nur zurück“, „Spiel fortsetzen“ (Best-Effort) und „Sitzung beenden“ (mit Bestätigung; bei Kinderprofilen Admin-PIN).
+- Shadow-Zeitmessung aus Sitzungsintervallen (Vereinigung paralleler Sessions) parallel zur bestehenden Zeitmessung; keine Ablösung.
+- Managed Ryujinx (POC): verwalteter Config-Root mit symlinkten Zustandsverzeichnissen, `start_fullscreen=true`, `remember_window_state=false`, `show_confirm_exit=false`; Verwaltung über Admin → Integrationen.
+- Neues Binary `capydeck-session-supervisor` wird mitinstalliert, im AppImage mitgeliefert und beim Uninstall entfernt.
+
+### Tests / Doku
+
+- 91 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests (97 gesamt).
+- Session-Integrationstests prüfen Start/Ende, expliziten Unit-Stop und Supervisor-Crash → `TrackingLost`.
+- Keine Änderungen an Steam-/Prism-Backends; GIO bleibt der normale Startpfad für Desktop-Dateien.
+- Kein automatischer Fokus, keine automatische Spielbeendigung.
+
+
 ## 0.6.0 – 2026-11-28
 
 ### CapyDeck Rebrand

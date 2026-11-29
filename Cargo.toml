@@ -1,6 +1,7 @@
 [package]
 name = "capydeck"
-version = "0.6.0"
+version = "0.6.1"
+default-run = "capydeck"
 edition = "2021"
 rust-version = "1.85"
 description = "Family-friendly, controller-first game launcher for Linux living-room PCs"
@@ -42,3 +43,7 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = true
+
+[[bin]]
+name = "capydeck-session-supervisor"
+path = "src/bin/capydeck-session-supervisor.rs"

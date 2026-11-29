@@ -166,6 +166,86 @@ Hinweise:
 - Zusatzzeit gilt nur für den aktuellen Kalendertag und verändert `daily_limit_minutes` nicht.
 - Die Datei wird atomar geschrieben. Bei ungültigem JSON oder neuerem Schema wird vor dem Neuanlegen eine Sicherung erstellt.
 - Erste Stufe: Es wird aktive Profilzeit gemessen, solange CapyDeck läuft. Eine Erkennung tatsächlich laufender Spiele ist nicht enthalten.
+- Ab 0.6.1 läuft zusätzlich eine **Shadow-Sitzungszeit** aus dem GameSessionManager; sie ersetzt die bestehende Messung noch nicht.
+
+## `$XDG_DATA_HOME/capydeck/sessions.json` (ab 0.6.1)
+
+```json
+{
+  "schema_version": 1,
+  "sessions": [
+    {
+      "id": "session-1795893950838",
+      "game_id": "game-...",
+      "game_title": "Beispiel",
+      "profile_id": "mia",
+      "backend": "direct_managed",
+      "state": "running_tracked",
+      "started_at_unix": 1795893950,
+      "ended_at_unix": null,
+      "last_seen_unix": 1795893990,
+      "boot_id": "…",
+      "systemd": {
+        "unit": "capydeck-session-1795893950838.service",
+        "invocation_id": "…",
+        "control_group": "/user.slice/…"
+      },
+      "supervisor": {
+        "pid": 12345,
+        "starttime_ticks": 123456,
+        "events_path": "/home/USER/.local/state/capydeck/sessions/session-1795893950838.jsonl"
+      },
+      "main_pid": 12346,
+      "main_starttime_ticks": 123457,
+      "cgroup": "0::/user.slice/…",
+      "capabilities": {
+        "can_detect_start": true,
+        "can_detect_end": true,
+        "can_focus": true,
+        "can_stop": true,
+        "can_emergency_stop": false,
+        "confidence": "confirmed"
+      },
+      "message": "Sitzung läuft"
+    }
+  ]
+}
+```
+
+- Atomar, Schema 1. Beendete Sitzungen bleiben bis zu 24 Stunden (maximal 50) erhalten.
+- `state`: `starting`, `running_tracked`, `running_untracked`, `tracking_lost`, `stopping`, `stop_unconfirmed`, `ended`, `failed`, `unknown`.
+- `TrackingLost` bedeutet: die systemd-Unit lebt, der Supervisor nicht mehr. Die Unit bleibt der Stop-Anker.
+- `sessions.json` enthält keine Secrets.
+
+## `$XDG_DATA_HOME/capydeck/shadow-timekeeping.json`
+
+```json
+{
+  "schema_version": 1,
+  "date": "2026-11-28",
+  "profiles": {
+    "mia": 1234
+  }
+}
+```
+
+- Shadow-Messung aus der Vereinigung aller Sitzungsintervalle des lokalen Tages.
+- Parallele Sessions desselben Profils werden nicht doppelt gezählt.
+- Die Datei ist rein diagnostisch; `timekeeping.json` bleibt führend.
+
+## `$XDG_STATE_HOME/capydeck/sessions/`
+
+- Pro Sitzung eine JSONL-Ereignisdatei des Supervisors (`supervisor_start`, `spawn`, `exit`, `main_exit`, `supervisor_exit`, …).
+- Nicht für die Anzeige gedacht; dient Diagnose und Recovery.
+
+## Managed Ryujinx (0.6.1 POC)
+
+`$XDG_DATA_HOME/capydeck/managed-ryujinx/<game-id>/` enthält:
+
+- ein eigenes `Config.json` mit `start_fullscreen=true`, `remember_window_state=false`, `show_confirm_exit=false`;
+- Symlinks auf `bis`, `system`, `games`, `profiles`, `mods`, `sdcard` der Benutzerinstallation.
+
+Damit bleiben Saves, Firmware und Controllerprofile geteilt; es entsteht keine zweite Emulatorinstallation.
 
 ## Verwaltete Desktop-Dateien
 

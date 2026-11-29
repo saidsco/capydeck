@@ -12,6 +12,7 @@ elif [[ $# -gt 0 ]]; then
 fi
 
 rm -f "$HOME/.local/bin/capydeck"
+rm -f "$HOME/.local/bin/capydeck-session-supervisor"
 rm -f "$HOME/.local/share/applications/capydeck.desktop"
 rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/capydeck-home.desktop"
 rm -f "$HOME/.local/share/icons/hicolor/256x256/apps/capydeck.png"

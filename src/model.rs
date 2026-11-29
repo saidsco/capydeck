@@ -116,6 +116,22 @@ pub enum GameSource {
 pub enum LaunchMethod {
     #[default]
     GioDesktop,
+    DirectManaged,
+}
+
+/// Structured launch description for a CapyDeck-managed direct/emulator session.
+/// The program and arguments are created by the administrator, never parsed
+/// from an imported desktop file.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct DirectManagedLaunch {
+    pub program: PathBuf,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub working_dir: Option<PathBuf>,
+    /// Optional managed emulator root (for Ryujinx POC).
+    #[serde(default)]
+    pub managed_root: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -157,9 +173,12 @@ pub struct GameEntry {
     /// Origin of the entry. `desktop_file` stays the launch source.
     #[serde(default)]
     pub source: GameSource,
-    /// How CapyDeck launches the entry. Only GIO desktop launches exist in 0.4.
+    /// How CapyDeck launches the entry.
     #[serde(default)]
     pub launch_method: LaunchMethod,
+    /// Structured direct/emulator launch. Only used with `DirectManaged`.
+    #[serde(default)]
+    pub managed_launch: Option<DirectManagedLaunch>,
 }
 
 impl GameEntry {
@@ -493,6 +512,7 @@ mod tests {
             desktop_id: None,
             source: Default::default(),
             launch_method: Default::default(),
+            managed_launch: None,
         });
         lib.games.push(GameEntry {
             id: "g2".into(),
@@ -510,6 +530,7 @@ mod tests {
             desktop_id: None,
             source: Default::default(),
             launch_method: Default::default(),
+            managed_launch: None,
         });
         assert_eq!(lib.games_for_profile("admin").len(), 2);
         assert_eq!(lib.games_for_profile("kid").len(), 1);

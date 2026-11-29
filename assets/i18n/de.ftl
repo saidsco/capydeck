@@ -75,6 +75,9 @@ menu-reboot = System neu starten
 menu-poweroff = System herunterfahren
 menu-about = Über CapyDeck
 menu-quit = CapyDeck beenden
+menu-session-return = Nur zurück
+menu-session-focus = Spiel fortsetzen
+menu-session-stop = Sitzung beenden
 
 admin-locked = Admin-Bereich gesperrt
 admin-footer-hint = B zurück   ·   D-Pad/Enter navigieren   ·   M Menü   ·   Maus/Tastatur parallel
@@ -287,6 +290,9 @@ profile-active = Aktiv
 menu-about-text = Familienfreundliche, controller-first Fullscreen-Spielebibliothek für Linux-Wohnzimmer-PCs (KDE Plasma, GNOME, XFCE; Wayland oder X11). Daten: { $data } · Einstellungen: { $settings } · Cache: { $cache } · Log: { $log } · { $gio }. Start erfolgt ausschließlich über `gio launch`. CapyDeck erkennt nicht, ob ein Spiel noch läuft. Die Admin-PIN ist eine lokale UI-Sperre, keine Betriebssystem-Sicherheitsgrenze.
 menu-gio-ok = GIO: verfügbar
 menu-gio-problem = GIO: Problem – { $error }
+confirm-session-stop-title = Spielsitzung beenden?
+confirm-session-stop-message = Verwaltete Sitzung für „{ $title }“ beenden? Das Spiel wird über seine systemd-Unit zum Beenden aufgefordert.
+confirm-session-stop-label = Sitzung beenden
 
 picker-cover = Cover auswählen
 
@@ -489,6 +495,13 @@ app-launch-thread-ended-title = Start-Thread beendet
 app-launch-thread-ended-message = Der Startvorgang wurde unerwartet beendet. Bitte Log prüfen.
 
 app-launch-note = Startbefehl für { $title } gesendet. CapyDeck erkennt das Spielende nicht automatisch.
+app-session-start-requested = Sitzung wird gestartet: { $title }
+app-session-ended = Sitzung beendet: { $title }
+app-session-tracking-lost = Sitzungsverfolgung verloren: { $title }
+app-session-start-failed-title = Sitzungsstart fehlgeschlagen
+app-session-start-failed = Sitzungsstart fehlgeschlagen: { $title } – { $detail }
+app-session-stopping = Sitzung wird beendet: { $title }
+app-session-focus-result = { $title }: { $detail }
 
 app-controller-connected = Controller verbunden: { $name }
 
@@ -652,3 +665,12 @@ permission-message = Für die globale Home-Kombination benötigt CapyDeck Lesezu
 permission-setup = Jetzt einrichten  (A)
 permission-later = Später  (B)
 permission-waiting = Berechtigung wird eingerichtet ...
+
+# Verwaltetes Ryujinx (0.6.1 POC)
+admin-ryujinx-title = Verwaltetes Ryujinx (POC)
+admin-ryujinx-hint = Erzeugt eine CapyDeck-verwaltete Ryujinx-Sitzung mit gemeinsamem Config-Root. Das Spiel wird über den Session-Supervisor gestartet, nicht über GIO/Exec.
+admin-ryujinx-program = Ryujinx-Binary (absoluter Pfad)
+admin-ryujinx-game = Spieldatei (.nsp/.xci, absoluter Pfad)
+admin-ryujinx-title-label = Bibliothekstitel (optional)
+admin-ryujinx-create = Verwalteten Eintrag anlegen
+admin-ryujinx-created = Verwalteter Ryujinx-Eintrag angelegt: { $title }

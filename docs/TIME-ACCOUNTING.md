@@ -1,8 +1,9 @@
 # Sessionbasierte Zeitkonten
 
-Stand: Phase II, 26. November 2026
-Status: Modell/Research, **keine produktive Ablösung**. Die bestehende
-Zeitmessung bleibt zunächst aktiv; die neue Messung läuft im Shadow Mode.
+Stand: 0.6.1, 28. November 2026
+Status: **Shadow Mode implementiert; keine produktive Ablösung.** Die
+bestehende Messung bleibt führend; die neue Sitzungszeit läuft parallel in
+`sessions.json`/`shadow-timekeeping.json`.
 
 ## Warum ein neues Modell?
 
@@ -204,6 +205,10 @@ Für Generic GIO und andere nicht owning-fähige Backends:
   weiterzählen mit Warnung oder Start blockieren.
 
 ### Shadow Mode
+
+**0.6.1:** Die Shadow-Messung ist implementiert. Sie liegt in
+`shadow-timekeeping.json`, nutzt die Vereinigung der Sitzungsintervalle und
+wird zusätzlich alle 30 s geloggt. Die bestehende Messung bleibt führend.
 
 Phase 1 der Einführung:
 

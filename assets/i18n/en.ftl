@@ -75,6 +75,9 @@ menu-reboot = Reboot system
 menu-poweroff = Shut down system
 menu-about = About CapyDeck
 menu-quit = Quit CapyDeck
+menu-session-return = Just back
+menu-session-focus = Resume game
+menu-session-stop = End session
 
 admin-locked = Admin area locked
 admin-footer-hint = B back   ·   D-pad/Enter navigate   ·   M menu   ·   Mouse/keyboard in parallel
@@ -287,6 +290,9 @@ profile-active = Active
 menu-about-text = Family-friendly, controller-first fullscreen game library for Linux living-room PCs (KDE Plasma, GNOME, XFCE; Wayland or X11). Data: { $data } · Settings: { $settings } · Cache: { $cache } · Log: { $log } · { $gio }. Launching always goes through `gio launch`. CapyDeck cannot know whether a game is still running. The admin PIN is a local UI lock, not an operating-system security boundary.
 menu-gio-ok = GIO: available
 menu-gio-problem = GIO: problem – { $error }
+confirm-session-stop-title = End game session?
+confirm-session-stop-message = End the managed session for “{ $title }”? The game will be asked to stop via its systemd unit.
+confirm-session-stop-label = End session
 
 picker-cover = Choose cover
 
@@ -489,6 +495,13 @@ app-launch-thread-ended-title = Launch thread ended
 app-launch-thread-ended-message = The launch process ended unexpectedly. Please check the log.
 
 app-launch-note = Launch command for { $title } sent. CapyDeck does not detect game exit automatically.
+app-session-start-requested = Starting session: { $title }
+app-session-ended = Session ended: { $title }
+app-session-tracking-lost = Session tracking lost: { $title }
+app-session-start-failed-title = Session start failed
+app-session-start-failed = Session start failed: { $title } – { $detail }
+app-session-stopping = Ending session: { $title }
+app-session-focus-result = { $title }: { $detail }
 
 app-controller-connected = Controller connected: { $name }
 
@@ -654,3 +667,12 @@ permission-message = The global Home chord needs read access to /dev/input. The 
 permission-setup = Set up now  (A)
 permission-later = Later  (B)
 permission-waiting = Setting up permission ...
+
+# Managed Ryujinx (0.6.1 POC)
+admin-ryujinx-title = Managed Ryujinx (POC)
+admin-ryujinx-hint = Creates a CapyDeck-managed Ryujinx session with a shared config root. The game is launched through the session supervisor, not through GIO/Exec.
+admin-ryujinx-program = Ryujinx binary (absolute path)
+admin-ryujinx-game = Game file (.nsp/.xci, absolute path)
+admin-ryujinx-title-label = Library title (optional)
+admin-ryujinx-create = Create managed entry
+admin-ryujinx-created = Managed Ryujinx entry created: { $title }

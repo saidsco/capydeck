@@ -24,7 +24,7 @@ export CARGO_TARGET_DIR=/tmp/capydeck-target
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test --locked
-cargo build --release --locked
+cargo build --release --locked --bins
 scripts/check-runtime.sh \
   "$CARGO_TARGET_DIR/release/capydeck" \
   /tmp/capydeck-runtime-info.txt

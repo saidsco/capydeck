@@ -1,6 +1,33 @@
 # Test- und Messbericht
 
-**Stand:** 28. November 2026 · **Version:** CapyDeck 0.6.0
+**Stand:** 28. November 2026 · **Version:** CapyDeck 0.6.1
+
+## 0.6.1 – Session Foundation
+
+- `GameSession`-/`SessionIdentity`-Modell und `sessions.json` (Schema 1, atomar).
+- `GameSessionManager` mit Hintergrund-Thread, Capability-Bestätigung und Recovery.
+- Direct/Managed-Backend: transiente systemd-Unit (`Type=exec`, `ExitType=cgroup`, `KillMode=control-group`).
+- `capydeck-session-supervisor` als Subreaper mit JSONL-Ereignissen.
+- `TrackingLost`-Zustand und Wiederanbindung über Unit/cgroup/Fenster.
+- Home-Menü: „Nur zurück“, „Spiel fortsetzen“ (Best-Effort), „Sitzung beenden“ nur mit Capability und Bestätigung.
+- Shadow-Zeitmessung aus Sitzungsintervallen (Vereinigung paralleler Sessions); bestehende Messung bleibt führend.
+- Managed Ryujinx (POC): verwalteter Root mit symlinkten Zustandsverzeichnissen; Admin-Integration.
+- Keine automatische Terminierung; keine Änderung an Steam/Prism/GIO-Backends.
+
+**Tests:**
+
+- `cargo fmt --check`: OK.
+- `cargo clippy --all-targets --locked -- -D warnings`: OK.
+- `cargo test --locked`: 91 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests (97 gesamt), alle grün.
+- Session-Integrationstests:
+  - Start → Ended,
+  - expliziter Unit-Stop → Ended,
+  - Supervisor-Crash → `TrackingLost`, anschließender Unit-Stop → Ended,
+  - Manager-Neustart/Reattach über `sessions.json` und die laufende Unit.
+- Managed-Ryujinx-Root-Test: Config-Overrides und geteilte Symlink-Verzeichnisse.
+- Release-Build im **Fedora-42-Container**: `capydeck-0.6.1-linux-x86_64.tar.gz` und `CapyDeck-0.6.1-x86_64.AppImage` inkl. `capydeck-session-supervisor`.
+- `SHA256SUMS` geprüft; Archiv/AppImage `--version` = 0.6.1; Archiv-Installer installiert Haupt-Binary und Supervisor.
+- Bazzite-Abnahme und vollständiger Ryujinx-Spielverlauf bleiben offen.
 
 ## 0.6.0 – CapyDeck Rebrand
 
@@ -60,17 +87,19 @@ $ cargo clippy --all-targets --locked -- -D warnings
 Finished `dev` profile ... (Exit 0)
 
 $ cargo test --locked
-running 88 tests
-test result: ok. 88 passed; 0 failed
+running 91 tests
+test result: ok. 91 passed; 0 failed
 running 2 tests
 test result: ok. 2 passed; 0 failed
-(running 0 tests: main.rs, Doc-Tests)
+running 4 tests
+test result: ok. 4 passed; 0 failed
+(running 0 tests: main.rs, supervisor bin, Doc-Tests)
 
-$ cargo build --release
+$ cargo build --release --locked --bins
 Finished `release` profile [optimized]
 ```
 
-Das sind **90 Tests insgesamt** (88 Unit-Tests + 2 GIO-Integrationstests).
+Das sind **97 Tests insgesamt** (91 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests).
 
 Zusätzlich wurde die Release-Paketierung im Fedora-42-Container geprüft:
 
@@ -168,6 +197,7 @@ Die UI wurde zusätzlich mit dem X11-Backend (Xwayland) gestartet, damit Fenster
 | v0.5.1-Releasepaket lokal (v0.5.1) | OK; Fedora-42-Container, tar.gz/AppImage/SHA256SUMS, Runtime-Report, AppImage `--version` = 0.5.1, Xvfb-Start bis Bibliothek; kein Tag/Release erzeugt |
 | v0.5.2-Releasepaket lokal (v0.5.2) | OK; Fedora-42-Container, tar.gz/AppImage/SHA256SUMS, Runtime-Report, AppImage `--version` = 0.5.2, Xvfb-Start bis Bibliothek; kein Tag/Release erzeugt |
 | CapyDeck-0.6.0-Releasepaket lokal (0.6.0) | OK; Fedora-42-Container, glibc 2.41, tar.gz/AppImage/SHA256SUMS, Runtime-Report, AppImage `--version` = 0.6.0, Xvfb-Start bis Bibliothek, Install/Uninstall in temporärem `$HOME`; kein Tag/Release erzeugt |
+| CapyDeck-0.6.1-Releasepaket lokal (0.6.1) | OK; Fedora-42-Container, glibc 2.41, Haupt-Binary + Session-Supervisor, tar.gz/AppImage/SHA256SUMS, `--version` = 0.6.1, Xvfb-Start, Archiv-Installation in temporärem `$HOME`; kein Tag/Release erzeugt |
 | AppImage/Archiv auf frischer Bazzite-KDE-Installation (v0.3.1) | **Nicht ausgeführt**; manuelle Checkliste in `docs/BAZZITE-RELEASE-TEST.md` |
 | Autostart-Installer mit `XDG_CURRENT_DESKTOP=ubuntu:GNOME` (v0.4.0) | OK; `OnlyShowIn=GNOME`, `NotShowIn=gamescope`, kein `X-KDE-autostart-after` |
 | Autostart-Installer mit `XDG_CURRENT_DESKTOP=gamescope:KDE` (v0.4.0) | OK; Installation/Autostart verweigert, kein Binary installiert |
@@ -214,7 +244,7 @@ Die Screenshots verwenden fiktive Demo-Spiele und Demo-Cover aus der Testumgebun
 - `scripts/fetch-release-tools.sh` lädt ein gepinntes linuxdeploy-Build-Werkzeug mit SHA256-Prüfung und stellt daraus `appimagetool` bereit.
 - Das AppImage enthält die unveränderte native Binary sowie Desktop-/Icon-Metadaten; glibc, GPU-Treiber, Wayland/X11 und `libudev` kommen von Bazzite. Dadurch keine gebündelten System-ABI-Konflikte.
 - `SHA256SUMS` wird nach dem Packaging aus den finalen Dateien erzeugt.
-- v0.4.5, v0.4.6, v0.4.7 und v0.5.0 wurden veröffentlicht; v0.5.1 wurde gebaut/veröffentlicht; v0.5.2-Paketierung wurde im Fedora-42-Container gebaut und mit `sha256sum -c`, `--version` und Xvfb-Start geprüft. CapyDeck 0.6.0 wurde im Fedora-42-Container gebaut und mit `SHA256SUMS`, `--version`, Xvfb-Start sowie Install/Uninstall in temporärem `$HOME` geprüft. Kein Git-Tag/GitHub-Release ohne Freigabe erzeugt.
+- v0.4.5, v0.4.6, v0.4.7 und v0.5.0 wurden veröffentlicht; v0.5.1 wurde gebaut/veröffentlicht; v0.5.2-Paketierung wurde im Fedora-42-Container gebaut und mit `sha256sum -c`, `--version` und Xvfb-Start geprüft. CapyDeck 0.6.0 wurde im Fedora-42-Container gebaut und mit `SHA256SUMS`, `--version`, Xvfb-Start sowie Install/Uninstall in temporärem `$HOME` geprüft. CapyDeck 0.6.1 inkl. Session-Supervisor wurde ebenso gebaut; SHA256SUMS, `--version`, Xvfb-Start und Archiv-Installation sind geprüft. Kein Git-Tag/GitHub-Release ohne Freigabe erzeugt.
 - Die AppImage-type2-Runtime wird im CI mit Wiederholungsversuchen geladen und beim Packaging explizit übergeben; ein vorhandener lokaler Runtime-Cache wird wiederverwendet.
 - AppImage und Archiv-Binary wurden mit `env -i PATH=/usr/bin:/bin` (ohne Cargo/Toolchain im Suchpfad) per `--version` gestartet.
 - Bazzite/KDE/Wayland ist für 0.4.7 vom Betreiber als erfolgreich bestätigt; einzelne 0.5.x-Home-/Steam-Input- und weitere Desktop-Fälle bleiben offen und stehen in `docs/BAZZITE-RELEASE-TEST.md`.

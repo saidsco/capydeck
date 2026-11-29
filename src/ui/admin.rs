@@ -1493,6 +1493,73 @@ fn draw_integrations(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale
                             );
                         }
                     }
+                    ui.add_space(14.0 * scale);
+                    ui.separator();
+                    ui.add_space(8.0 * scale);
+
+                    // Managed Ryujinx (0.6.1 POC)
+                    ui.label(
+                        RichText::new(app.t("admin-ryujinx-title"))
+                            .size(19.0 * scale)
+                            .strong(),
+                    );
+                    ui.label(
+                        RichText::new(app.t("admin-ryujinx-hint"))
+                            .size(12.5 * scale)
+                            .color(MUTED),
+                    );
+                    ui.label(
+                        RichText::new(app.t("admin-ryujinx-program"))
+                            .size(12.5 * scale)
+                            .color(MUTED),
+                    );
+                    let program_response = ui.add(
+                        TextEdit::singleline(&mut app.admin.managed_program)
+                            .desired_width((760.0 * scale).min(ui.available_width())),
+                    );
+                    note_focus(&program_response, &mut focus);
+                    ui.label(
+                        RichText::new(app.t("admin-ryujinx-game"))
+                            .size(12.5 * scale)
+                            .color(MUTED),
+                    );
+                    let game_response = ui.add(
+                        TextEdit::singleline(&mut app.admin.managed_game)
+                            .desired_width((760.0 * scale).min(ui.available_width())),
+                    );
+                    note_focus(&game_response, &mut focus);
+                    ui.label(
+                        RichText::new(app.t("admin-ryujinx-title-label"))
+                            .size(12.5 * scale)
+                            .color(MUTED),
+                    );
+                    let title_response = ui.add(
+                        TextEdit::singleline(&mut app.admin.managed_title)
+                            .desired_width((520.0 * scale).min(ui.available_width())),
+                    );
+                    note_focus(&title_response, &mut focus);
+                    let create_response = ui.add(
+                        egui::Button::new(app.t("admin-ryujinx-create"))
+                            .fill(ACCENT)
+                            .corner_radius(10),
+                    );
+                    note_focus(&create_response, &mut focus);
+                    if create_response.clicked() {
+                        let program = app.admin.managed_program.clone();
+                        let game = app.admin.managed_game.clone();
+                        let title = app.admin.managed_title.clone();
+                        match app.create_managed_ryujinx_entry(&program, &game, &title) {
+                            Ok(new_id) => {
+                                app.admin.view = AdminView::Games;
+                                app.admin.selected_game = Some(new_id);
+                            }
+                            Err(err) => app.message_dialog(
+                                app.t("admin-ryujinx-title"),
+                                err,
+                                crate::app::MessageSeverity::Error,
+                            ),
+                        }
+                    }
                 });
         },
     );

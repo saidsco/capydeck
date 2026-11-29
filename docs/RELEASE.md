@@ -10,8 +10,8 @@ Bei einem Tag `v*` erzeugt GitHub Actions:
 
 | Datei | Inhalt |
 |---|---|
-| `capydeck-<version>-linux-x86_64.tar.gz` | portables Archiv mit Binary, Icon, Installer/Uninstaller, README, Docs, `runtime-info.txt` |
-| `CapyDeck-<version>-x86_64.AppImage` | ausführbares AppImage mit eingebettetem Desktop-Eintrag und Icon |
+| `capydeck-<version>-linux-x86_64.tar.gz` | portables Archiv mit Haupt-Binary, Session-Supervisor, Icon, Installer/Uninstaller, README, Docs, `runtime-info.txt` |
+| `CapyDeck-<version>-x86_64.AppImage` | ausführbares AppImage mit Haupt-Binary, Session-Supervisor, eingebettetem Desktop-Eintrag und Icon |
 | `capydeck-<version>-runtime-info.txt` | Ergebnis der `ldd`-Prüfung, Build-glibc und maximal benötigte GLIBC-Symbolversion |
 | `SHA256SUMS` | SHA-256-Prüfsummen für alle veröffentlichten Dateien |
 
@@ -53,7 +53,7 @@ sudo dnf install -y \
   mesa-libGL-devel libX11-devel libXcursor-devel libXrandr-devel libXi-devel \
   glib2 desktop-file-utils file binutils curl tar gzip
 
-cargo build --release --locked
+cargo build --release --locked --bins
 scripts/check-runtime.sh target/release/capydeck dist/runtime-info.txt
 
 # Gepinntes appimagetool aus dem linuxdeploy-Build-Werkzeug holen
@@ -104,6 +104,7 @@ tar -xzf capydeck-<version>-linux-x86_64.tar.gz
 Installiert werden nur:
 
 - `~/.local/bin/capydeck`
+- `~/.local/bin/capydeck-session-supervisor`
 - `~/.local/share/applications/capydeck.desktop`
 - `~/.local/share/icons/hicolor/256x256/apps/capydeck.png`
 - `~/.local/share/icons/hicolor/512x512/apps/capydeck.png`

@@ -6,7 +6,7 @@ It opens directly into a personal game library – no store, no news, no cloud, 
 
 Primary desktop targets are **KDE Plasma, GNOME and XFCE** on Wayland or X11. Bazzite and SteamOS Desktop Mode are supported target platforms, but not technical requirements. Steam Gaming Mode/Gamescope is not a guaranteed target yet.
 
-**Current version:** 0.6.0 · **Language:** English · [Deutsch](README-de.md)
+**Current version:** 0.6.1 · **Language:** English · [Deutsch](README-de.md)
 
 The application UI is available in **German and English** via Fluent, with automatic locale detection and English as fallback. Some detailed documents under `docs/` are still in German.
 
@@ -18,6 +18,7 @@ Games are launched exclusively through existing `.desktop` files and `gio launch
 
 - **Controller Home & Return**: While CapyDeck runs, a global controller chord (**Start + Select held for 2 s** by default) brings it back, including from taskbar/fullscreen minimization and while it is running in the background. Alternative chords can be selected in Admin → Settings. `capydeck --home` offers the same action from a desktop shortcut or terminal and starts CapyDeck if no instance is running. `--activate` remains activation-only.
 - **Input permissions**: Controller-Home needs read access to gamepad `/dev/input` devices. The installer offers to add the user to the `input` group (explicit confirmation, login required); `capydeck --setup-input-permissions` provides the same setup for AppImage users. No root daemon is installed.
+- **Managed game sessions (0.6.1 POC)**: a Direct/Managed Ryujinx entry can run inside a transient systemd unit with a small subreaper supervisor. The session survives supervisor crashes (`TrackingLost`), exposes “Resume game”/“End session” in the Home menu, and records shadow session time without replacing the existing child time budget. No game is terminated automatically.
 - **Manual window activation**: `capydeck --activate` contacts the already-running instance through a per-user Unix socket, without starting a second UI. On Wayland it forwards `XDG_ACTIVATION_TOKEN` when the caller provides one; KDE/Wayland has a bounded KWin-scripting fallback for terminal/no-token invocations. It never steals focus during a game/Steam/launcher start. `--diagnose-window` logs focus, minimize and fullscreen transitions.
 - **Desktop-independent core**: no KDE-only runtime requirement. KDE Plasma, GNOME and XFCE on Wayland/X11 are the supported desktop targets; compositor-specific focus/minimize limitations are documented.
 - **Native release packages**: portable x86_64 tar.gz and executable AppImage via GitHub Releases, with SHA-256 checksums, `ldd`/glibc runtime report, no root and no Rust compiler at install time.
@@ -170,7 +171,7 @@ sudo dnf install -y \
   libX11-devel libXcursor-devel libXrandr-devel libXi-devel
 
 cd /path/to/capydeck
-cargo build --release
+cargo build --release --locked --bins
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
@@ -198,6 +199,7 @@ After the release build on the **host** (not in the container), run this from th
 This installs:
 
 - `~/.local/bin/capydeck`
+- `~/.local/bin/capydeck-session-supervisor`
 - `~/.local/share/applications/capydeck.desktop`
 - `~/.local/share/icons/hicolor/256x256/apps/capydeck.png`
 - `~/.local/share/icons/hicolor/512x512/apps/capydeck.png`
@@ -258,7 +260,7 @@ When CapyDeck is running, the default controller chord is **Start + Select held 
 For the chord to work, the Linux user must be able to read gamepad event devices (`/dev/input/event*`). If the setup is missing, CapyDeck checks at startup and offers a dialog: „Jetzt einrichten“ starts the same explicit admin setup via Polkit; „Später“ suppresses the prompt for future starts. Installer users are also asked once whether to join the `input` group. The CLI remains available as a fallback:
 
 ```bash
-./CapyDeck-0.6.0-x86_64.AppImage --setup-input-permissions
+./CapyDeck-0.6.1-x86_64.AppImage --setup-input-permissions
 ```
 
 This is an explicit admin action and requires a re-login to activate the new group membership. The `input` group can read other input devices too; a joystick-only udev `uaccess` rule is the more restrictive alternative. No CapyDeck daemon or exclusive input grab is installed.
@@ -419,6 +421,8 @@ home.rs        optional user-level CapyDeck Home launcher
 permissions.rs input-group/device-access checks and explicit setup
 instance.rs    per-user flock and stale-lock-safe single instance
 session.rs     desktop detection and XDG autostart
+session_manager.rs  session model, sessions.json, systemd unit, supervisor events, shadow time
+bin/capydeck-session-supervisor.rs  subreaper supervisor used by Direct/Managed sessions
 launch.rs      GIO launch in a background thread, error diagnostics
 system.rs      system actions, systemctl reboot/shutdown, Polkit error handling
 timekeeping.rs daily usage, extra minutes, day rollover, persistence
@@ -458,12 +462,13 @@ Data flow: `UI → AppState → Library/Profiles → GIO (gio launch)`.
 - Unit/integration tests: **90 tests passing** (`cargo test`: 88 unit tests including timekeeping, i18n, activation protocol/home launcher, controller chord, parent-PIN/switch/start guards, plus 2 GIO integration tests).
 - `cargo clippy --all-targets -- -D warnings`: clean.
 - `cargo fmt --check`: clean.
-- Release build: `cargo build --release --locked`.
+- Release build: `cargo build --release --locked --bins` (main app + session supervisor).
 - UI smoke tests and measurements: [docs/TEST_REPORT.md](docs/TEST_REPORT.md) (currently in German).
 - Acceptance matrix: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) (currently in German).
 
 ## Changelog
 
+- **v0.6.1**: Session Foundation: managed Direct/Managed sessions with systemd unit + subreaper supervisor, `sessions.json`, `TrackingLost` recovery, Home-menu session actions, managed Ryujinx POC, shadow session time; no automatic termination.
 - **v0.6.0**: rebrand to **CapyDeck**; new binary, app ID, XDG paths, desktop/home/autostart files, lock/socket/log names, PNG icons and release asset names. No data migration or legacy aliases.
 - **v0.5.2**: automatic permission check/prompt on startup for AppImage and tar.gz, with explicit Polkit admin confirmation, “Later” suppression and status in Settings; the native controller-home chord remains default-enabled.
 - **v0.5.1**: default global controller-home chord (Start + Select, 2 s), alternative chords, UI information, permission setup for AppImage and installer; read-only evdev, no Steam dependency, no exclusive input grab.

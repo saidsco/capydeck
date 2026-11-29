@@ -5,6 +5,22 @@ Legende:
 - `[~]` implementiert; Prüfung auf Bazzite-Zielhardware steht aus
 - `[ ]` nicht umgesetzt oder nicht geprüft
 
+## 0.6.1 Session Foundation (28. November 2026)
+
+- [x] `GameSession`/`SessionIdentity` und `sessions.json` (Schema 1, atomar).
+- [x] `GameSessionManager` mit Hintergrund-Thread, Capability-Bestätigung und Recovery.
+- [x] Direct/Managed systemd-Unit (`Type=exec`, `ExitType=cgroup`, `KillMode=control-group`).
+- [x] `capydeck-session-supervisor` als Subreaper und JSONL-Ereignisquelle.
+- [x] `TrackingLost`-Zustand und Wiederanbindung über Unit/cgroup/Fenster.
+- [x] Home-Menü: „Nur zurück“, „Spiel fortsetzen“ (Best-Effort), „Sitzung beenden“ mit Bestätigung.
+- [x] Shadow-Zeitmessung aus Sitzungsintervallen, ohne Ablösung der bestehenden Messung.
+- [x] Managed Ryujinx POC mit geteiltem Config-Root und Symlinks.
+- [x] 97 Tests gesamt: 91 Unit + 2 GIO + 4 Session-Integration.
+- [x] Supervisor-Crash-Test: `TrackingLost`, Unit bleibt aktiv, Stopp weiterhin möglich.
+- [x] Fedora-42-Release-Build: tar.gz + AppImage inkl. `capydeck-session-supervisor`, `SHA256SUMS`, `--version` 0.6.1, Archiv-Installation.
+- [~] Bazzite-Abnahme und vollständiger Ryujinx-Spielverlauf offen.
+- [ ] Automatische Terminierung ist bewusst **nicht** Teil von 0.6.1.
+
 ## 0.6.0 Rebrand (28. November 2026)
 
 - [x] Produkt-/Binary-/App-ID-/XDG-Pfad-Rename auf CapyDeck.
@@ -23,8 +39,8 @@ Legende:
 - [ ] Reproduzierbarer Build in Distrobox auf passendem Fedora-Release — Befehle dokumentiert, aber nicht auf Bazzite ausgeführt (Entwicklungsumgebung: Manjaro).
 - [x] `cargo fmt --check` erfolgreich.
 - [x] `cargo clippy --all-targets --locked -- -D warnings` erfolgreich.
-- [x] `cargo test --locked` erfolgreich: 88 Unit-Tests + 2 GIO-Integrationstests.
-- [x] `cargo build --release` erfolgreich.
+- [x] `cargo test --locked` erfolgreich: 91 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests.
+- [x] `cargo build --release --locked --bins` erfolgreich (Haupt-App + Session-Supervisor).
 - [~] Fullscreen unter KDE/GNOME/XFCE (Wayland/X11) + `--windowed` — Fensterbetrieb auf KDE/Xwayland geprüft; andere Sitzungen offen.
 - [x] Install/Uninstall ohne sudo, kein `rpm-ostree`-Layer — in temporärem `$HOME` getestet.
 - [x] Installationsskript installiert Binary, XDG-Desktop-Entry und Icon.

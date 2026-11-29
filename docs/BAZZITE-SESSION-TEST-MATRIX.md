@@ -326,7 +326,22 @@ Voraussetzung: Rust-Supervisor und GIO-Helper gebaut (siehe
 - Controller: `/dev/input/js0` unter systemd und Supervisor prüfen;
   Ryujinx-Erkennung im Log (`Hid Configure`/`SetupNpad`).
 
-## M. Ergebnisprotokoll (Vorlage)
+## N. Session Foundation 0.6.1
+
+| ID | Test | Erwartung | Manjaro | Bazzite |
+|---|---|---|---|---|
+| N1 | Managed Ryujinx-Eintrag anlegen | Config-Root + Symlinks + Bibliothekseintrag | `[x]` | `[ ]` |
+| N2 | Managed Session starten | Unit `capydeck-<id>.service`, `ExitType=cgroup` | `[x]` synthetisch | `[ ]` |
+| N3 | Session normal beenden | Manager meldet `Ended`; `sessions.json` aktualisiert | `[x]` synthetisch | `[ ]` |
+| N4 | Home-Menü bei aktiver Sitzung | „Nur zurück“, „Spiel fortsetzen“, „Sitzung beenden“ | `[x]` Code | `[ ]` |
+| N5 | Expliziter Stop | Unit-Stop; kein automatischer Kill | `[x]` synthetisch | `[ ]` |
+| N6 | Supervisor-Crash | `TrackingLost`; Unit/Spiel leben; Stop möglich | `[x]` synthetisch | `[ ]` |
+| N7 | Shadow-Zeit | getrennt gespeichert, Vereinigung paralleler Sessions | `[x]` | `[ ]` |
+| N8 | UI-Neustart/Recovery | `sessions.json` + Unit/cgroup wieder angebunden | `[x]` synthetisch | `[ ]` |
+| N9 | Keine automatische Terminierung | keine Zeitlimit-/Fenster-Stops | `[x]` | `[ ]` |
+| N10 | Vollständiger Ryujinx-Spielverlauf | Controller, Home, Speichern/Laden | offen | `[ ]` |
+
+## O. Ergebnisprotokoll (Vorlage)
 
 ```text
 Test-ID:

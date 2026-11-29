@@ -17,6 +17,18 @@ sha256sum -c SHA256SUMS --ignore-missing
 Nur die heruntergeladenen Dateien werden geprüft; `--ignore-missing` erlaubt
 einen Test von AppImage und Archiv getrennt.
 
+## 0.6.1 Session Foundation – Bazzite Abnahme (offen)
+
+- [ ] Admin → Integrationen: Managed Ryujinx-Eintrag mit absolutem Binary-/Spielpfad anlegen
+- [ ] Verwalteter Root enthält Config.json + Symlinks; Saves/Profile bleiben geteilt
+- [ ] Start aus der Bibliothek erzeugt `capydeck-session-<id>.service`
+- [ ] `systemctl --user show` bestätigt `Type=exec`, `ExitType=cgroup`, `KillMode=control-group`
+- [ ] Home-Menü zeigt „Nur zurück“, „Spiel fortsetzen“, „Sitzung beenden“
+- [ ] Expliziter Stop beendet die Unit; keine automatische Terminierung
+- [ ] `kill -KILL <supervisor-pid>` → `TrackingLost`, Spiel/Unit laufen weiter; Stop weiterhin möglich
+- [ ] Shadow-Zeit wird geloggt/gespeichert, bestehende Kinderzeitmessung bleibt führend
+- [ ] Keine Regression bei Steam/Prism/GIO-Normalstart
+
 ## 0.6.0 CapyDeck Rebrand – Bazzite Abnahme (offen)
 
 - [ ] Frische Installation ohne CouchDeck-/CapyDeck-Daten

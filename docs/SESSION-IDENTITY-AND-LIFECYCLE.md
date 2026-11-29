@@ -1,7 +1,7 @@
 # Session-Identität und Lifecycle
 
-Stand: Phase II, 26. November 2026
-Status: Architektur/Research, keine Implementierung.
+Stand: 0.6.1, 28. November 2026
+Status: Direct/Managed-Backend in 0.6.1 implementiert; Steam/Prism/GIO folgen nach eigenem Ausbau. Bazzite-Abnahme offen.
 
 Dieses Dokument beantwortet zwei Fragen:
 

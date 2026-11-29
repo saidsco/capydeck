@@ -5,6 +5,11 @@ Stand: Phase III, 27. November 2026
 Kleine, nicht produktive Testwerkzeuge für die GameSessionManager-Forschung.
 Sie gehören nicht zum CapyDeck-Laufzeitcode und werden nicht installiert.
 
+**0.6.1:** Der produktive Supervisor liegt als
+`src/bin/capydeck-session-supervisor.rs` im Haupt-Crate und wird als
+`capydeck-session-supervisor` mitinstalliert. Das separate
+`session-supervisor/`-Crate hier bleibt als Research-/Vergleichswerkzeug.
+
 ## `gio-pid-spike.c`
 
 Untersucht den PID-Callback von

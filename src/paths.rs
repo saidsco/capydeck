@@ -159,6 +159,18 @@ impl XdgPaths {
         self.data_dir().join("timekeeping.json")
     }
 
+    pub fn sessions_path(&self) -> PathBuf {
+        self.data_dir().join("sessions.json")
+    }
+
+    pub fn shadow_timekeeping_path(&self) -> PathBuf {
+        self.data_dir().join("shadow-timekeeping.json")
+    }
+
+    pub fn session_events_dir(&self) -> PathBuf {
+        self.state_dir().join("sessions")
+    }
+
     pub fn assets_dir(&self) -> PathBuf {
         self.data_dir().join("assets")
     }

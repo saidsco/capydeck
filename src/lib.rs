@@ -19,6 +19,7 @@ pub mod paths;
 pub mod permissions;
 pub mod security;
 pub mod session;
+pub mod session_manager;
 pub mod sound;
 pub mod storage;
 pub mod system;

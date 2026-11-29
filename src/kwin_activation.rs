@@ -8,7 +8,7 @@
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -114,14 +114,50 @@ fn activate(paths: XdgPaths) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| paths.state_dir());
     fs::create_dir_all(&dir).map_err(|err| format!("Verzeichnis {}: {err}", dir.display()))?;
+    run_kwin_script(&dir, SCRIPT)
+}
 
+/// Best-effort activation of a game window by its exact PID. This is used by
+/// the Home menu's "resume game" action. It only targets the supplied PID and
+/// never matches process names.
+pub(crate) fn activate_pid(pid: u32) -> Result<(), String> {
+    if pid == 0 {
+        return Err("Keine gültige Fenster-PID vorhanden.".to_owned());
+    }
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    fs::create_dir_all(&dir).map_err(|err| format!("Verzeichnis {}: {err}", dir.display()))?;
+    let script = format!(
+        r#"
+var wins = (typeof workspace.windowList === "function") ? workspace.windowList() : workspace.clientList();
+var target = null;
+for (var i = 0; i < wins.length; ++i) {{
+    var w = wins[i];
+    if (w.pid === {pid}) {{ target = w; break; }}
+}}
+if (target !== null) {{
+    target.minimized = false;
+    if (workspace.activeWindow !== undefined) {{
+        workspace.activeWindow = target;
+    }} else if (workspace.activeClient !== undefined) {{
+        workspace.activeClient = target;
+    }}
+}}
+"#
+    );
+    run_kwin_script(&dir, &script)
+}
+
+fn run_kwin_script(dir: &Path, script: &str) -> Result<(), String> {
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_nanos())
         .unwrap_or_default();
     let plugin = format!("capydeck-activate-{}-{nonce}", std::process::id());
     let script_path = dir.join(format!("{plugin}.js"));
-    fs::write(&script_path, SCRIPT)
+    fs::write(&script_path, script)
         .map_err(|err| format!("Skript {}: {err}", script_path.display()))?;
     let _ = fs::set_permissions(&script_path, fs::Permissions::from_mode(0o600));
 

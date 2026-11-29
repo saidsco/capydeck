@@ -12,6 +12,7 @@ cd "$ROOT"
 
 VERSION="${VERSION:-$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)}"
 BINARY="${BINARY:-target/release/capydeck}"
+SUPERVISOR_BINARY="${SUPERVISOR_BINARY:-$(dirname "$BINARY")/capydeck-session-supervisor}"
 OUT_DIR="${OUT_DIR:-dist}"
 APPIMAGETOOL="${APPIMAGETOOL:-}"
 APPIMAGE_RUNTIME_FILE="${APPIMAGE_RUNTIME_FILE:-}"
@@ -28,6 +29,10 @@ if [[ ! -x "$BINARY" ]]; then
   echo "Fehler: Release-Binary fehlt: $BINARY" >&2
   exit 1
 fi
+if [[ ! -x "$SUPERVISOR_BINARY" ]]; then
+  echo "Fehler: Session-Supervisor-Binary fehlt: $SUPERVISOR_BINARY" >&2
+  exit 1
+fi
 if [[ -z "$APPIMAGETOOL" || ! -x "$APPIMAGETOOL" ]]; then
   echo "Fehler: APPIMAGETOOL muss auf ein ausführbares appimagetool zeigen." >&2
   exit 1
@@ -38,6 +43,7 @@ rm -rf "$STAGE" "$OUT_DIR/AppDir" "$APPIMAGE" "$RUNTIME_INFO" "$OUT_DIR/${DIST_N
 mkdir -p "$STAGE/scripts"
 
 install -m755 "$BINARY" "$STAGE/capydeck"
+install -m755 "$SUPERVISOR_BINARY" "$STAGE/capydeck-session-supervisor"
 install -m644 README.md README-de.md LICENSE NOTICE CHANGELOG.md "$STAGE/"
 mkdir -p "$STAGE/docs"
 install -m644 docs/*.md "$STAGE/docs/"
@@ -70,6 +76,7 @@ mkdir -p \
   "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
   "$APPDIR/usr/share/icons/hicolor/512x512/apps"
 install -m755 "$BINARY" "$APPDIR/usr/bin/capydeck"
+install -m755 "$SUPERVISOR_BINARY" "$APPDIR/usr/bin/capydeck-session-supervisor"
 install -m644 packaging/capydeck.desktop "$APPDIR/capydeck.desktop"
 install -m644 packaging/capydeck.desktop "$APPDIR/usr/share/applications/capydeck.desktop"
 install -m644 "$ICON_PNG" "$APPDIR/capydeck.png"
@@ -115,8 +122,8 @@ Native Linux x86_64 release for KDE Plasma, GNOME and XFCE (Wayland or X11).
 
 ## Assets
 
-- \`${DIST_NAME}.tar.gz\` – portable archive with binary, installer, docs and runtime report
-- \`CapyDeck-${VERSION}-x86_64.AppImage\` – executable AppImage
+- \`${DIST_NAME}.tar.gz\` – portable archive with main binary, session supervisor, installer, docs and runtime report
+- \`CapyDeck-${VERSION}-x86_64.AppImage\` – executable AppImage with main binary and session supervisor
 - \`capydeck-${VERSION}-runtime-info.txt\` – ldd/glibc runtime report
 - \`SHA256SUMS\` – SHA-256 checksums
 

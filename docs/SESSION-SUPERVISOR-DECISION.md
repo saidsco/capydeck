@@ -1,7 +1,7 @@
 # Session Supervisor – Architekturentscheidung
 
 Stand: Phase III, 27. November 2026
-Status: **Research-Entscheidung, keine produktive Integration.**
+Status: **Entschieden und in CapyDeck 0.6.1 als Session Foundation umgesetzt** (POC für Direct/Managed; Bazzite-Abnahme offen).
 
 ## Entscheidung
 
@@ -335,3 +335,16 @@ Die Entscheidung gilt als bestätigt, wenn auf Bazzite KDE/Wayland:
    funktioniert.
 8. Kein messbarer FPS-Nachteil gegenüber dem direkten Start nachweisbar ist;
    echte Frame-Time-Messungen in Spielen bleiben offen.
+
+
+## Umsetzungsstand 0.6.1
+
+- Supervisor-Binary: `capydeck-session-supervisor`.
+- Unit-Start über `systemd-run` mit `Type=exec`, `ExitType=cgroup`,
+  `KillMode=control-group`.
+- `sessions.json` (Schema 1) und `shadow-timekeeping.json`.
+- `TrackingLost`-Recovery über Unit/cgroup/Fenster.
+- Home-Menü-Aktionen und expliziter Unit-Stop.
+- Managed Ryujinx POC in Admin → Integrationen.
+- Session-Integrationstests: normaler Start/Ende, Unit-Stop,
+  Supervisor-Crash → `TrackingLost` → Unit-Stop.

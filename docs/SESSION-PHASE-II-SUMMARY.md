@@ -1,13 +1,14 @@
 # Game Session Research Phase II – Zusammenfassung
 
 Stand: 26. November 2026
-Status: Research abgeschlossen für die geprüften Backends; **keine
-produktive Session-Implementierung, keine Zeitkonten-Ablösung**.
+Status: Phase-II-Research abgeschlossen für die geprüften Backends. Die
+Session Foundation ist inzwischen als **0.6.1** umgesetzt (POC); die
+Zeitkonten-Ablösung bleibt weiterhin offen.
 
-Produktstatus: Der aktuelle Release ist **CapyDeck 0.6.0**. Die Umbenennung
-von CouchDeck zu CapyDeck ist abgeschlossen; die Session-Foundation folgt als
-0.6.1. Dieses Dokument beschreibt die technische Grundlage unabhängig vom
-Rebranding.
+Produktstatus: Der aktuelle Release ist **CapyDeck 0.6.1**. Die Umbenennung
+von CouchDeck zu CapyDeck ist abgeschlossen; die Session Foundation
+(GameSessionManager, systemd-Unit + Subreaper, Shadow-Zeit, Managed Ryujinx POC)
+ist umgesetzt. Bazzite-Abnahme und vollständige Spielverläufe bleiben offen.
 
 Diese Phase hatte das Ziel, eine belastbare technische Grundlage für den
 GameSessionManager und sessionbasierte Kinder-Zeitkontingente zu schaffen.

@@ -310,6 +310,7 @@ pub fn ensure_directories(paths: &XdgPaths) -> Result<(), String> {
         paths.avatars_dir(),
         paths.managed_desktop_dir(),
         paths.thumbnails_dir(),
+        paths.session_events_dir(),
     ] {
         fs::create_dir_all(&dir).map_err(|err| {
             format!(
@@ -367,6 +368,7 @@ mod tests {
             desktop_id: None,
             source: Default::default(),
             launch_method: Default::default(),
+            managed_launch: None,
         });
         save_library(&paths, &library).unwrap();
         match load_library(&paths) {

@@ -92,16 +92,29 @@ else
   BINARY="$PACKAGE_ROOT/target/release/capydeck"
 fi
 
+if [[ -n "${CAPYDECK_SUPERVISOR_BINARY:-}" ]]; then
+  SUPERVISOR_BINARY="$CAPYDECK_SUPERVISOR_BINARY"
+elif [[ -x "$PACKAGE_ROOT/capydeck-session-supervisor" ]]; then
+  SUPERVISOR_BINARY="$PACKAGE_ROOT/capydeck-session-supervisor"
+else
+  SUPERVISOR_BINARY="$PACKAGE_ROOT/target/release/capydeck-session-supervisor"
+fi
+
 if [[ ! -x "$BINARY" ]]; then
   cat >&2 <<EOF
 Fehler: $BINARY wurde nicht gefunden oder ist nicht ausführbar.
 
 Baue zuerst im passenden Distrobox-Container:
-    cargo build --release
+    cargo build --release --locked --bins
 
 Oder verwende ein vollständiges CapyDeck-Release-Archiv. Danach dieses Skript
 auf dem Host (ohne sudo) ausführen.
 EOF
+  exit 1
+fi
+
+if [[ ! -x "$SUPERVISOR_BINARY" ]]; then
+  echo "Fehler: capydeck-session-supervisor wurde nicht gefunden." >&2
   exit 1
 fi
 
@@ -134,6 +147,7 @@ ICON_512_DIR="$HOME/.local/share/icons/hicolor/512x512/apps"
 ICON_ABS="$ICON_256_DIR/capydeck.png"
 
 install -Dm755 "$BINARY" "$BIN_DIR/capydeck"
+install -Dm755 "$SUPERVISOR_BINARY" "$BIN_DIR/capydeck-session-supervisor"
 install -Dm644 "$ICON_PNG" "$ICON_ABS"
 if [[ -n "$ICON_PNG_512" ]]; then
   install -Dm644 "$ICON_PNG_512" "$ICON_512_DIR/capydeck.png"
@@ -219,6 +233,7 @@ fi
 cat <<EOF
 CapyDeck installiert:
   Binary:  $BIN_DIR/capydeck
+  Supervisor: $BIN_DIR/capydeck-session-supervisor
   Eintrag: $APP_DIR/capydeck.desktop
   Icon:    $ICON_ABS
 

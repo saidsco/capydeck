@@ -1,5 +1,6 @@
 //! Application state machine, navigation and user actions.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
@@ -20,6 +21,7 @@ use crate::model::{new_id, resolve_data_path, AdminSecrets, GameEntry, Library, 
 use crate::paths::XdgPaths;
 use crate::permissions;
 use crate::session::{self, DesktopEnvironment};
+use crate::session_manager::{GameSession, SessionEvent, SessionManagerHandle};
 use crate::storage::{self, LibraryLoad, SecretsLoad, SettingsLoad};
 use crate::system::{SystemAction, SystemController};
 use crate::timekeeping::{self, TimeStatus, TimeWarning, Timekeeping};
@@ -119,6 +121,8 @@ pub enum MenuAction {
     ToggleFullscreen,
     Minimize,
     ExtraTime,
+    SessionFocus,
+    SessionStop,
     Reboot,
     PowerOff,
     About,
@@ -142,6 +146,7 @@ pub enum ConfirmAction {
     RemoveProfile(String),
     RemovePin(String),
     RepairSteam(String),
+    StopSession(String),
     Reboot,
     PowerOff,
     Quit,
@@ -236,6 +241,7 @@ pub enum ParentAction {
     Reboot,
     PowerOff,
     ActivateProfile(String),
+    StopSession(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -353,6 +359,9 @@ pub struct AdminState {
     pub selected_steam_game: Option<String>,
     pub selected_instance: Option<String>,
     pub prism_title: String,
+    pub managed_program: String,
+    pub managed_game: String,
+    pub managed_title: String,
     pub needs_initial_focus: bool,
     /// Controller focus movement is applied after the admin UI has collected
     /// its focusable widgets for this frame.
@@ -371,6 +380,9 @@ impl Default for AdminState {
             selected_steam_game: None,
             selected_instance: None,
             prism_title: String::new(),
+            managed_program: String::new(),
+            managed_game: String::new(),
+            managed_title: String::new(),
             needs_initial_focus: true,
             pending_steps: 0,
             pending_confirm: false,
@@ -407,6 +419,9 @@ pub struct CapyDeckApp {
     pub last_launch_started: Option<Instant>,
     pub system: SystemController,
     pub timekeeping: Timekeeping,
+    pub session_manager: SessionManagerHandle,
+    pub session_snapshot: Vec<GameSession>,
+    pub last_shadow_log: Instant,
     pub discovery: Option<DiscoveryResult>,
     pub discovery_rx: Option<Receiver<DiscoveryResult>>,
     pub discovery_loading: bool,
@@ -555,6 +570,11 @@ impl CapyDeckApp {
             .active_profile()
             .and_then(|active| library.profiles.iter().position(|p| p.id == active.id))
             .unwrap_or(0);
+        let (session_manager, session_warning) = SessionManagerHandle::new(paths.clone());
+        if let Some(warning) = session_warning {
+            notices.push(warning);
+        }
+        let session_snapshot = session_manager.snapshot();
 
         let mut app = Self {
             paths,
@@ -583,6 +603,9 @@ impl CapyDeckApp {
             last_launch_started: None,
             system: SystemController::new(),
             timekeeping,
+            session_manager,
+            session_snapshot,
+            last_shadow_log: Instant::now(),
             discovery: None,
             discovery_rx: None,
             discovery_loading: false,
@@ -1268,6 +1291,17 @@ impl CapyDeckApp {
             profile.daily_limit_minutes,
             &today,
         );
+        if self.last_shadow_log.elapsed() >= Duration::from_secs(30) {
+            let shadow = self.session_manager.shadow_seconds_for(&profile.id);
+            log_info(
+                "shadow-time",
+                format!(
+                    "Profil {}: Sitzungszeit={}s, bisherige Messung={}s, Rest={}s",
+                    profile.id, shadow, status.used_seconds, status.remaining_seconds
+                ),
+            );
+            self.last_shadow_log = Instant::now();
+        }
         let warning =
             self.timekeeping
                 .warning_to_emit(&profile.id, profile.daily_limit_minutes, &today);
@@ -1636,6 +1670,25 @@ impl CapyDeckApp {
                     self.activate_profile_now(index);
                 }
             }
+            ParentAction::StopSession(session_id) => {
+                if let Some(session) = self
+                    .session_snapshot
+                    .iter()
+                    .find(|session| session.id == session_id)
+                {
+                    self.overlay = Overlay::Confirm(ConfirmDialog {
+                        title: self.t("confirm-session-stop-title"),
+                        message: self.tf(
+                            "confirm-session-stop-message",
+                            &[("title", session.game_title.clone().into())],
+                        ),
+                        confirm_label: self.t("confirm-session-stop-label"),
+                        danger: true,
+                        action: ConfirmAction::StopSession(session_id),
+                        focus: 0,
+                    });
+                }
+            }
         }
     }
 
@@ -1727,7 +1780,25 @@ impl CapyDeckApp {
 
     pub fn open_menu(&mut self) {
         let mut items = Vec::new();
-        if self.screen == Screen::Library {
+        let active_session = self.active_session().cloned();
+        if let Some(session) = &active_session {
+            items.push(MenuItem {
+                label: self.t("menu-session-return"),
+                action: MenuAction::Resume,
+            });
+            if session.capabilities().can_focus {
+                items.push(MenuItem {
+                    label: self.t("menu-session-focus"),
+                    action: MenuAction::SessionFocus,
+                });
+            }
+            if session.capabilities().can_stop {
+                items.push(MenuItem {
+                    label: self.t("menu-session-stop"),
+                    action: MenuAction::SessionStop,
+                });
+            }
+        } else if self.screen == Screen::Library {
             items.push(MenuItem {
                 label: self.t("menu-resume"),
                 action: MenuAction::Resume,
@@ -1831,6 +1902,35 @@ impl CapyDeckApp {
                 self.overlay = Overlay::None;
             }
             MenuAction::Minimize => self.request_minimize(ctx),
+            MenuAction::SessionFocus => {
+                self.overlay = Overlay::None;
+                if let Some(session) = self.active_session().cloned() {
+                    if let Err(err) = self.session_manager.focus_session(&session.id) {
+                        self.notify_warning(err);
+                    }
+                }
+            }
+            MenuAction::SessionStop => {
+                let Some(session) = self.active_session().cloned() else {
+                    self.overlay = Overlay::None;
+                    return;
+                };
+                if self.is_active_child() {
+                    self.request_parent_action(ParentAction::StopSession(session.id));
+                } else {
+                    self.overlay = Overlay::Confirm(ConfirmDialog {
+                        title: self.t("confirm-session-stop-title"),
+                        message: self.tf(
+                            "confirm-session-stop-message",
+                            &[("title", session.game_title.clone().into())],
+                        ),
+                        confirm_label: self.t("confirm-session-stop-label"),
+                        danger: true,
+                        action: ConfirmAction::StopSession(session.id.clone()),
+                        focus: 0,
+                    });
+                }
+            }
             MenuAction::ExtraTime => {
                 self.overlay = Overlay::None;
                 self.request_extra_time();
@@ -2032,6 +2132,7 @@ impl CapyDeckApp {
             desktop_id: Some(entry.desktop_id.clone()),
             source,
             launch_method: crate::model::LaunchMethod::GioDesktop,
+            managed_launch: None,
         });
         self.overlay = Overlay::None;
         self.save_library();
@@ -2658,6 +2759,7 @@ impl CapyDeckApp {
             desktop_id: None,
             source: crate::model::GameSource::Steam,
             launch_method: crate::model::LaunchMethod::GioDesktop,
+            managed_launch: None,
         });
         self.overlay = Overlay::None;
         self.save_library();
@@ -2706,10 +2808,116 @@ impl CapyDeckApp {
             desktop_id: None,
             source: crate::model::GameSource::Prism,
             launch_method: crate::model::LaunchMethod::GioDesktop,
+            managed_launch: None,
         });
         self.save_library();
         self.focus_on_game(&id);
         self.notify(self.tf("app-prism-created", &[("id", instance_id.into())]));
+        Ok(id)
+    }
+
+    /// Create a CapyDeck-managed Ryujinx entry (0.6.1 POC).
+    ///
+    /// The generated desktop file is metadata only (`NoDisplay=true`,
+    /// `Exec=/bin/true`). Launching goes through the structured
+    /// `DirectManagedLaunch` configuration and the session supervisor.
+    pub fn create_managed_ryujinx_entry(
+        &mut self,
+        program_path: &str,
+        game_path: &str,
+        title: &str,
+    ) -> Result<String, String> {
+        use std::os::unix::fs::PermissionsExt;
+
+        let program = PathBuf::from(program_path.trim());
+        if !program.is_absolute() || !program.is_file() {
+            return Err(format!(
+                "Ryujinx-Binary nicht gefunden oder nicht absolut: {}",
+                program.display()
+            ));
+        }
+        let metadata = fs::metadata(&program)
+            .map_err(|err| format!("Ryujinx-Binary {}: {err}", program.display()))?;
+        if metadata.permissions().mode() & 0o111 == 0 {
+            return Err(format!(
+                "Ryujinx-Binary ist nicht ausführbar: {}",
+                program.display()
+            ));
+        }
+        let game = PathBuf::from(game_path.trim());
+        if !game.is_absolute() || !game.is_file() {
+            return Err(format!(
+                "Spieldatei nicht gefunden oder nicht absolut: {}",
+                game.display()
+            ));
+        }
+        let user_root = self.paths.home.join(".config/Ryujinx");
+        let label = if title.trim().is_empty() {
+            game.file_stem()
+                .and_then(|value| value.to_str())
+                .unwrap_or("Ryujinx-Spiel")
+                .to_owned()
+        } else {
+            title.trim().to_owned()
+        };
+        let label = label.replace(['\n', '\r'], " ");
+        let ids: Vec<String> = self.library.games.iter().map(|g| g.id.clone()).collect();
+        let id = new_id("game", &ids);
+        let managed_root = self.paths.data_dir().join("managed-ryujinx").join(&id);
+        crate::session_manager::prepare_managed_ryujinx_root(&user_root, &managed_root)?;
+        let metadata_desktop = self
+            .paths
+            .managed_desktop_dir()
+            .join(format!("capydeck-ryujinx-{id}.desktop"));
+        let desktop_text = format!(
+            "[Desktop Entry]\nType=Application\nName={label}\nComment=CapyDeck managed Ryujinx session (metadata only)\nExec=/bin/true\nIcon=Ryujinx\nTerminal=false\nNoDisplay=true\nX-CapyDeck-Managed=true\nX-CapyDeck-DirectManaged=true\n"
+        );
+        fs::write(&metadata_desktop, desktop_text).map_err(|err| {
+            format!(
+                "Managed Desktop-Datei {}: {err}",
+                metadata_desktop.display()
+            )
+        })?;
+        let max_sort = self
+            .library
+            .games
+            .iter()
+            .map(|game| game.sort_order)
+            .max()
+            .unwrap_or(0);
+        let working_dir = program.parent().map(Path::to_path_buf);
+        let args = vec![
+            "-r".to_owned(),
+            managed_root.display().to_string(),
+            "-f".to_owned(),
+            game.display().to_string(),
+        ];
+        self.library.games.push(GameEntry {
+            id: id.clone(),
+            desktop_file: metadata_desktop,
+            title_override: Some(label.clone()),
+            desktop_name: Some(label.clone()),
+            desktop_icon: Some("Ryujinx".to_owned()),
+            cover: None,
+            background: None,
+            visible_to_profiles: self.default_import_visibility(),
+            hidden: false,
+            sort_order: max_sort + 10,
+            managed: true,
+            created_at_unix: now_unix(),
+            desktop_id: None,
+            source: crate::model::GameSource::ManagedDesktop,
+            launch_method: crate::model::LaunchMethod::DirectManaged,
+            managed_launch: Some(crate::model::DirectManagedLaunch {
+                program,
+                args,
+                working_dir,
+                managed_root: Some(managed_root),
+            }),
+        });
+        self.save_library();
+        self.focus_on_game(&id);
+        self.notify(self.tf("admin-ryujinx-created", &[("title", label.into())]));
         Ok(id)
     }
 
@@ -2832,6 +3040,45 @@ impl CapyDeckApp {
         if !self.check_start_allowed() {
             return;
         }
+        let title = game.title();
+        if game.launch_method == crate::model::LaunchMethod::DirectManaged {
+            let Some(profile_id) = self.library.active_profile_id.clone() else {
+                self.message_key(
+                    "app-launch-failed",
+                    "app-launch-thread-ended-message",
+                    MessageSeverity::Error,
+                );
+                return;
+            };
+            match self.session_manager.start_direct_managed(game, &profile_id) {
+                Ok(session_id) => {
+                    log_info(
+                        "session",
+                        format!(
+                            "Direktsitzung {session_id} für {} angefordert.",
+                            game.title()
+                        ),
+                    );
+                    self.launch = None;
+                    self.launch_rx = None;
+                    self.last_launch_started = Some(Instant::now());
+                    self.overlay = Overlay::None;
+                    self.notify(self.tf(
+                        "app-session-start-requested",
+                        &[("title", title.clone().into())],
+                    ));
+                }
+                Err(err) => {
+                    log_error("session", &err);
+                    self.message_dialog(
+                        self.t("app-session-start-failed-title"),
+                        err,
+                        MessageSeverity::Error,
+                    );
+                }
+            }
+            return;
+        }
         if self.gio_message.is_some() {
             self.message_key(
                 "app-gio-missing-title",
@@ -2840,7 +3087,6 @@ impl CapyDeckApp {
             );
             return;
         }
-        let title = game.title();
         if !game.desktop_file.is_file() {
             let title = self.t("app-desktop-missing-title");
             let message = self.tf(
@@ -2867,6 +3113,74 @@ impl CapyDeckApp {
         });
         self.last_launch_started = Some(Instant::now());
         self.overlay = Overlay::None;
+    }
+
+    fn poll_sessions(&mut self, ctx: &egui::Context) {
+        self.session_snapshot = self.session_manager.snapshot();
+        for event in self.session_manager.drain_events() {
+            match event {
+                SessionEvent::Started { title } => {
+                    log_info("session", format!("Sitzung gestartet: {title}"));
+                }
+                SessionEvent::Ended { title, state } => {
+                    log_info(
+                        "session",
+                        format!("Sitzung beendet: {title} ({})", state.label()),
+                    );
+                    self.notify(self.tf("app-session-ended", &[("title", title.into())]));
+                }
+                SessionEvent::TrackingLost { title } => {
+                    log_warn("session", format!("TrackingLost: {title}"));
+                    self.notify_warning(
+                        self.tf("app-session-tracking-lost", &[("title", title.into())]),
+                    );
+                }
+                SessionEvent::StartFailed { title, message } => {
+                    log_error(
+                        "session",
+                        format!("Start fehlgeschlagen: {title}: {message}"),
+                    );
+                    self.notify_error(self.tf(
+                        "app-session-start-failed",
+                        &[("title", title.into()), ("detail", message.into())],
+                    ));
+                }
+                SessionEvent::StopRequested { title } => {
+                    self.notify(self.tf("app-session-stopping", &[("title", title.into())]));
+                }
+                SessionEvent::FocusResult { title, message } => {
+                    self.notify(self.tf(
+                        "app-session-focus-result",
+                        &[("title", title.into()), ("detail", message.into())],
+                    ));
+                }
+                SessionEvent::Recovery {
+                    ended,
+                    tracking_lost,
+                } => {
+                    if ended > 0 || tracking_lost > 0 {
+                        log_info(
+                            "session",
+                            format!("Recovery: {ended} beendet, {tracking_lost} TrackingLost"),
+                        );
+                    }
+                }
+            }
+        }
+        if self
+            .session_snapshot
+            .iter()
+            .any(|session| session.is_active())
+        {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+    }
+
+    fn active_session(&self) -> Option<&GameSession> {
+        self.session_snapshot
+            .iter()
+            .rev()
+            .find(|session| session.is_active())
     }
 
     fn poll_launch(&mut self) {
@@ -3714,6 +4028,12 @@ impl CapyDeckApp {
                 self.apply_steam_repair(&id);
                 self.admin.view = AdminView::Integrations;
             }
+            ConfirmAction::StopSession(id) => {
+                self.overlay = Overlay::None;
+                if let Err(err) = self.session_manager.stop_session(&id) {
+                    self.notify_error(err);
+                }
+            }
             ConfirmAction::Reboot => {
                 self.overlay = Overlay::None;
                 self.allow_close = true;
@@ -3946,6 +4266,7 @@ impl eframe::App for CapyDeckApp {
         self.poll_controller(ctx);
         self.flush_admin_confirm(ctx);
         self.poll_launch();
+        self.poll_sessions(ctx);
         self.poll_system();
         self.poll_discovery();
         if self.discovery_loading {
@@ -3970,6 +4291,7 @@ impl eframe::App for CapyDeckApp {
             let _ = storage::save_library(&self.paths, &self.library);
             let _ = storage::save_settings(&self.paths, &self.settings);
             let _ = timekeeping::save(&self.paths, &self.timekeeping);
+            self.session_manager.shutdown();
         }
     }
 }

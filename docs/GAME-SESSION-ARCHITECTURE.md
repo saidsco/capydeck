@@ -1,6 +1,6 @@
 # GameSessionManager – Architektur, Nachweise und Roadmap
 
-Stand: Phase III, 27. November 2026
+Stand: Phase III + 0.6.1, 28. November 2026
 Status: **Research/Architektur, keine Implementierung.**
 Zielplattform: Bazzite KDE/Wayland; reale Tests bisher auf
 Manjaro/KDE/Wayland.
@@ -203,6 +203,40 @@ Grenzen:
 - Nach Supervisor-Crash ist ein cgroup-escaped Prozess nicht mehr über die
   alte Unit-cgroup auffindbar → `TrackingLost`.
 - cgroup-Escape ist selten, aber ein bekannter Randfall.
+
+### 3.7 0.6.1 Session Foundation – Implementierungsstand
+
+Umgesetzt:
+
+- `GameSession`/`SessionIdentity`, `sessions.json` (Schema 1, atomar).
+- `GameSessionManager` mit Hintergrund-Thread, Backend-Registry (Direct/Managed
+  aktiv), Capability-Bestätigung und Recovery.
+- `capydeck-session-supervisor` als Subreaper-Binary mit JSONL-Ereignissen.
+- Transiente Unit `capydeck-<session-id>.service` mit
+  `Type=exec`, `ExitType=cgroup`, `KillMode=control-group`.
+- `TrackingLost` und Wiederanbindung über Unit/cgroup/Fenster.
+- Home-Menü: „Nur zurück“, „Spiel fortsetzen“ (Best-Effort), „Sitzung beenden“
+  mit Bestätigung; bei Kinderprofilen Admin-PIN.
+- Shadow-Zeitmessung (Vereinigung paralleler Sitzungen) parallel zur
+  bestehenden Messung.
+- Managed Ryujinx POC mit geteiltem Config-Root und Symlinks.
+- Steam/Prism/GIO bleiben unverändert; keine automatische Terminierung.
+
+Nachgewiesen (Manjaro):
+
+- Start → `Ended` über Unit/Supervisor.
+- Expliziter Unit-Stop → `Ended`.
+- Supervisor-Crash → `TrackingLost`, Unit bleibt aktiv, Stop weiterhin möglich.
+- Managed-Ryujinx-Root teilt `bis`/`profiles` und setzt die drei Config-Werte.
+- 97 Tests (91 Unit + 2 GIO + 4 Session-Integration).
+
+Offen:
+
+- Bazzite KDE/Wayland-Abnahme.
+- Vollständiger Ryujinx-Spielverlauf mit Controller, Speichern/Laden.
+- Reale UI-/Home-Menü-Interaktion auf Zielhardware.
+- 0.6.2: Zeitkonten-Härtung, Suspend/Neustart, strikter Modus.
+- 0.6.3: kontrollierte Beendigung/Notfall.
 
 ## 4. Session-Modell und Identität
 
@@ -519,7 +553,7 @@ GameSessionManager (eigener Thread/Event-Loop)
 - Keine Datenmigration (keine echten Benutzer).
 - Keine Session-Features.
 
-### 0.6.1 – Session Foundation
+### 0.6.1 – Session Foundation (implementiert)
 
 - `GameSession`-/`SessionIdentity`-Modell und `sessions.json`.
 - `GameSessionManager` mit Event-Loop, Backend-Registry,
