@@ -305,7 +305,13 @@ Der Manager:
 - `--diagnose-controller`, tatsächlicher Gamepad-Gerätezugriff.
 - Keine Änderung an Session-Modell, Supervisor oder Beendigungs-Policy.
 
-### 0.6.3 – Zeitkonten-Härtung
+### 0.6.3 – Admin-Fokus und Ryujinx-Mehrfachauswahl (veröffentlicht)
+
+- Admin-Fokus scrollt in den sichtbaren Bereich; manuelles Scrollen bleibt möglich.
+- Ryujinx-Spielpicker und Batch-Anlage mehrerer Spiele.
+- Keine Änderung an Session-Modell, Supervisor oder Beendigungs-Policy.
+
+### 0.6.4 – Zeitkonten-Härtung
 
 - Supervisor-Crash-/UI-Crash-Recovery.
 - `TrackingLost`-Policy, konservative Zeitmessung.
@@ -313,7 +319,7 @@ Der Manager:
 - Warnungen, Grace Period, Startsperre.
 - Shadow-Vergleich.
 
-### 0.6.4 – Kontrollierte Beendigung
+### 0.6.5 – Kontrollierte Beendigung
 
 - Reguläres Fensterschließen für verifizierte Fälle.
 - Unit-Stop/SIGTERM als zweite Ebene.

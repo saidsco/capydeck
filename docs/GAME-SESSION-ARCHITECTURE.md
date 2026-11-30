@@ -236,8 +236,9 @@ Offen:
 - Vollständiger Ryujinx-Spielverlauf mit Controller, Speichern/Laden.
 - Reale UI-/Home-Menü-Interaktion auf Zielhardware.
 - 0.6.2: Controller-Home-Kompatibilität (veröffentlicht).
-- 0.6.3: Zeitkonten-Härtung, Suspend/Neustart, strikter Modus.
-- 0.6.4: kontrollierte Beendigung/Notfall.
+- 0.6.3: Admin-Fokus-Scrolling und Ryujinx-Mehrfachauswahl (veröffentlicht).
+- 0.6.4: Zeitkonten-Härtung, Suspend/Neustart, strikter Modus.
+- 0.6.5: kontrollierte Beendigung/Notfall.
 
 ## 4. Session-Modell und Identität
 
@@ -579,7 +580,15 @@ GameSessionManager (eigener Thread/Event-Loop)
 - Session-Supervisor unverändert; Details:
   [`BAZZITE-CONTROLLER-HOME.md`](BAZZITE-CONTROLLER-HOME.md).
 
-### 0.6.3 – Zeitkonten-Härtung
+### 0.6.3 – Admin-Fokus und Ryujinx-Mehrfachauswahl (veröffentlicht)
+
+- Admin-Seiten scrollen den Tastatur-/Controller-Fokus in den sichtbaren Bereich.
+- Mausrad-Scrollen bleibt bei unverändertem Fokus möglich.
+- Ryujinx-Spielpicker nimmt mehrere Dateien auf; je Spiel entsteht ein eigener
+  verwalteter Bibliothekseintrag.
+- Keine Änderung an Session-Modell, Supervisor oder Zeitmessung.
+
+### 0.6.4 – Zeitkonten-Härtung
 
 - Session-Zeitmessung für Direct/Managed aktivieren.
 - Supervisor-Crash-/UI-Crash-Recovery und `TrackingLost`-Policy.
@@ -590,7 +599,7 @@ GameSessionManager (eigener Thread/Event-Loop)
 - Shadow-Vergleich dokumentieren.
 - Optional: nur eine Session pro Kinderprofil.
 
-### 0.6.4 – Kontrollierte Beendigung
+### 0.6.5 – Kontrollierte Beendigung
 
 - Reguläres Schließen für verifizierte Steam-/Prism-Fälle.
 - SIGTERM/Unit-Stop als zweite Ebene; SIGKILL/Notfall optional und bestätigt.

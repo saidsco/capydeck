@@ -243,6 +243,7 @@ pub struct FilePickerState {
     pub selected: usize,
     pub path_input: String,
     pub error: Option<String>,
+    pub notice: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -372,8 +373,10 @@ pub struct AdminState {
     pub selected_instance: Option<String>,
     pub prism_title: String,
     pub managed_program: String,
+    /// Path input for adding one more managed Ryujinx game.
     pub managed_game: String,
-    pub managed_title: String,
+    /// Games queued for the next managed Ryujinx batch.
+    pub managed_games: Vec<ManagedGameDraft>,
     pub needs_initial_focus: bool,
     /// Controller focus movement is applied after the admin UI has collected
     /// its focusable widgets for this frame.
@@ -381,6 +384,16 @@ pub struct AdminState {
     /// Controller confirm is injected at the beginning of the next frame, after
     /// any pending focus movement has been applied.
     pub pending_confirm: bool,
+    /// Focus owner at the start of the previous admin frame. Used to scroll
+    /// off-screen widgets into view when focus moves, without fighting manual
+    /// wheel scrolling while focus stays put.
+    pub last_focused: Option<egui::Id>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ManagedGameDraft {
+    pub path: PathBuf,
+    pub title: String,
 }
 
 impl Default for AdminState {
@@ -394,10 +407,11 @@ impl Default for AdminState {
             prism_title: String::new(),
             managed_program: String::new(),
             managed_game: String::new(),
-            managed_title: String::new(),
+            managed_games: Vec::new(),
             needs_initial_focus: true,
             pending_steps: 0,
             pending_confirm: false,
+            last_focused: None,
         }
     }
 }
@@ -2287,11 +2301,22 @@ impl CapyDeckApp {
                     .map(Path::to_path_buf)
                     .unwrap_or_else(|| self.paths.home.clone())
             }
-            PickerPurpose::RyujinxGame => Path::new(self.admin.managed_game.trim())
-                .parent()
-                .filter(|parent| parent.is_dir())
-                .map(Path::to_path_buf)
-                .unwrap_or_else(|| self.paths.home.clone()),
+            PickerPurpose::RyujinxGame => {
+                let candidate = if !self.admin.managed_game.trim().is_empty() {
+                    PathBuf::from(self.admin.managed_game.trim())
+                } else {
+                    self.admin
+                        .managed_games
+                        .last()
+                        .map(|draft| draft.path.clone())
+                        .unwrap_or_default()
+                };
+                candidate
+                    .parent()
+                    .filter(|parent| parent.is_dir())
+                    .map(Path::to_path_buf)
+                    .unwrap_or_else(|| self.paths.home.clone())
+            }
             PickerPurpose::SearchDirectory => self.paths.home.clone(),
             _ => {
                 let pictures = self.paths.home.join("Pictures");
@@ -2309,6 +2334,7 @@ impl CapyDeckApp {
             selected: 0,
             path_input: String::new(),
             error: None,
+            notice: None,
         };
         refresh_picker(&mut state, &self.i18n);
         state.path_input = state.dir.to_string_lossy().to_string();
@@ -2321,6 +2347,7 @@ impl CapyDeckApp {
                 state.dir = dir;
                 state.selected = 0;
                 state.error = None;
+                state.notice = None;
                 refresh_picker(state, &self.i18n);
                 state.path_input = state.dir.to_string_lossy().to_string();
             } else {
@@ -2334,6 +2361,8 @@ impl CapyDeckApp {
             if let Some(parent) = state.dir.parent().map(Path::to_path_buf) {
                 state.dir = parent;
                 state.selected = 0;
+                state.error = None;
+                state.notice = None;
                 refresh_picker(state, &self.i18n);
                 state.path_input = state.dir.to_string_lossy().to_string();
             }
@@ -2361,6 +2390,7 @@ impl CapyDeckApp {
                 &[("path", path.display().to_string().into())],
             );
             if let Overlay::Picker(state) = &mut self.overlay {
+                state.notice = None;
                 state.error = Some(message);
             }
         }
@@ -2388,6 +2418,7 @@ impl CapyDeckApp {
         if purpose.is_admin_path() && !picker_file_allowed(&purpose, &path) {
             let message = self.t("app-picker-file-type").to_owned();
             if let Overlay::Picker(state) = &mut self.overlay {
+                state.notice = None;
                 state.error = Some(message);
             }
             return;
@@ -2400,9 +2431,24 @@ impl CapyDeckApp {
                 return;
             }
             PickerPurpose::RyujinxGame => {
-                self.admin.managed_game = path.to_string_lossy().to_string();
-                self.overlay = Overlay::None;
-                self.notify_key("app-ryujinx-game-selected");
+                match self.add_managed_game(path) {
+                    Ok(()) => {
+                        self.admin.managed_game.clear();
+                        let count = self.admin.managed_games.len();
+                        let message =
+                            self.tf("app-ryujinx-games-queued", &[("count", count.into())]);
+                        if let Overlay::Picker(state) = &mut self.overlay {
+                            state.error = None;
+                            state.notice = Some(message);
+                        }
+                    }
+                    Err(err) => {
+                        if let Overlay::Picker(state) = &mut self.overlay {
+                            state.notice = None;
+                            state.error = Some(err);
+                        }
+                    }
+                }
                 return;
             }
             _ => {}
@@ -2913,19 +2959,70 @@ impl CapyDeckApp {
         Ok(id)
     }
 
-    /// Create a CapyDeck-managed Ryujinx entry (0.6.1 POC).
+    /// Add one game to the pending managed-Ryujinx batch. Paths are
+    /// canonicalized so the same file cannot be queued twice.
+    pub fn add_managed_game(&mut self, path: PathBuf) -> Result<(), String> {
+        if !path.is_absolute() {
+            return Err(format!(
+                "Spieldatei muss ein absoluter Pfad sein: {}",
+                path.display()
+            ));
+        }
+        if !path.is_file() {
+            return Err(format!("Spieldatei nicht gefunden: {}", path.display()));
+        }
+        if !managed_game_extension_allowed(&path) {
+            return Err(format!(
+                "Nicht unterstütztes Ryujinx-Spielformat: {}",
+                path.display()
+            ));
+        }
+        let canonical = fs::canonicalize(&path).unwrap_or(path);
+        if self
+            .admin
+            .managed_games
+            .iter()
+            .any(|draft| draft.path == canonical)
+        {
+            return Err(self.t("app-ryujinx-game-duplicate").to_owned());
+        }
+        let title = managed_game_label(&canonical, "");
+        self.admin.managed_games.push(ManagedGameDraft {
+            path: canonical,
+            title,
+        });
+        Ok(())
+    }
+
+    /// Add the path typed into the game field to the pending batch.
+    pub fn add_managed_game_from_input(&mut self) -> Result<(), String> {
+        let raw = self.admin.managed_game.trim().to_owned();
+        if raw.is_empty() {
+            return Err(self.t("admin-ryujinx-add-empty").to_owned());
+        }
+        self.add_managed_game(PathBuf::from(raw))?;
+        self.admin.managed_game.clear();
+        self.notify_key("app-ryujinx-game-added");
+        Ok(())
+    }
+
+    /// Create one managed Ryujinx library entry per queued game (0.6.1 POC).
     ///
-    /// The generated desktop file is metadata only (`NoDisplay=true`,
-    /// `Exec=/bin/true`). Launching goes through the structured
-    /// `DirectManagedLaunch` configuration and the session supervisor.
-    pub fn create_managed_ryujinx_entry(
+    /// The generated desktop files are metadata only (`NoDisplay=true`,
+    /// `Exec=/bin/true`). Launching goes through each entry's structured
+    /// `DirectManagedLaunch` configuration and the session supervisor. All
+    /// inputs are validated before anything is written; partially prepared
+    /// roots and metadata files are removed if a later step fails.
+    pub fn create_managed_ryujinx_entries(
         &mut self,
         program_path: &str,
-        game_path: &str,
-        title: &str,
-    ) -> Result<String, String> {
+        games: &[ManagedGameDraft],
+    ) -> Result<Vec<String>, String> {
         use std::os::unix::fs::PermissionsExt;
 
+        if games.is_empty() {
+            return Err(self.t("admin-ryujinx-no-games").to_owned());
+        }
         let program = PathBuf::from(program_path.trim());
         if !program.is_absolute() || !program.is_file() {
             return Err(format!(
@@ -2941,40 +3038,47 @@ impl CapyDeckApp {
                 program.display()
             ));
         }
-        let game = PathBuf::from(game_path.trim());
-        if !game.is_absolute() || !game.is_file() {
+        let user_root = self.paths.home.join(".config/Ryujinx");
+        if !user_root.join("Config.json").is_file() {
             return Err(format!(
-                "Spieldatei nicht gefunden oder nicht absolut: {}",
-                game.display()
+                "Ryujinx-Konfiguration nicht gefunden: {}",
+                user_root.join("Config.json").display()
             ));
         }
-        let user_root = self.paths.home.join(".config/Ryujinx");
-        let label = if title.trim().is_empty() {
-            game.file_stem()
-                .and_then(|value| value.to_str())
-                .unwrap_or("Ryujinx-Spiel")
-                .to_owned()
-        } else {
-            title.trim().to_owned()
-        };
-        let label = label.replace(['\n', '\r'], " ");
-        let ids: Vec<String> = self.library.games.iter().map(|g| g.id.clone()).collect();
-        let id = new_id("game", &ids);
-        let managed_root = self.paths.data_dir().join("managed-ryujinx").join(&id);
-        crate::session_manager::prepare_managed_ryujinx_root(&user_root, &managed_root)?;
-        let metadata_desktop = self
-            .paths
-            .managed_desktop_dir()
-            .join(format!("capydeck-ryujinx-{id}.desktop"));
-        let desktop_text = format!(
-            "[Desktop Entry]\nType=Application\nName={label}\nComment=CapyDeck managed Ryujinx session (metadata only)\nExec=/bin/true\nIcon=Ryujinx\nTerminal=false\nNoDisplay=true\nX-CapyDeck-Managed=true\nX-CapyDeck-DirectManaged=true\n"
-        );
-        fs::write(&metadata_desktop, desktop_text).map_err(|err| {
-            format!(
-                "Managed Desktop-Datei {}: {err}",
-                metadata_desktop.display()
-            )
-        })?;
+
+        let mut validated: Vec<(PathBuf, String)> = Vec::new();
+        let mut seen: Vec<PathBuf> = Vec::new();
+        for draft in games {
+            let game = draft.path.clone();
+            if !game.is_absolute() || !game.is_file() {
+                return Err(format!(
+                    "Spieldatei nicht gefunden oder nicht absolut: {}",
+                    game.display()
+                ));
+            }
+            if !managed_game_extension_allowed(&game) {
+                return Err(format!(
+                    "Nicht unterstütztes Ryujinx-Spielformat: {}",
+                    game.display()
+                ));
+            }
+            let canonical = fs::canonicalize(&game).unwrap_or_else(|_| game.clone());
+            if seen.contains(&canonical) {
+                return Err(self.t("app-ryujinx-game-duplicate").to_owned());
+            }
+            seen.push(canonical);
+            let label = managed_game_label(&game, &draft.title);
+            validated.push((game, label));
+        }
+
+        struct PlannedManagedGame {
+            id: String,
+            game: PathBuf,
+            label: String,
+            managed_root: PathBuf,
+            metadata_desktop: PathBuf,
+        }
+
         let max_sort = self
             .library
             .games
@@ -2982,40 +3086,102 @@ impl CapyDeckApp {
             .map(|game| game.sort_order)
             .max()
             .unwrap_or(0);
+        let mut used_ids: Vec<String> = self.library.games.iter().map(|g| g.id.clone()).collect();
+        let mut planned = Vec::new();
+        for (game, label) in validated {
+            let id = new_id("game", &used_ids);
+            used_ids.push(id.clone());
+            let managed_root = self.paths.data_dir().join("managed-ryujinx").join(&id);
+            let metadata_desktop = self
+                .paths
+                .managed_desktop_dir()
+                .join(format!("capydeck-ryujinx-{id}.desktop"));
+            planned.push(PlannedManagedGame {
+                id,
+                game,
+                label,
+                managed_root,
+                metadata_desktop,
+            });
+        }
+
+        let mut prepared_roots: Vec<PathBuf> = Vec::new();
+        for entry in &planned {
+            prepared_roots.push(entry.managed_root.clone());
+            if let Err(err) = crate::session_manager::prepare_managed_ryujinx_root(
+                &user_root,
+                &entry.managed_root,
+            ) {
+                for root in &prepared_roots {
+                    let _ = fs::remove_dir_all(root);
+                }
+                return Err(err);
+            }
+        }
+
         let working_dir = program.parent().map(Path::to_path_buf);
-        let args = vec![
-            "-r".to_owned(),
-            managed_root.display().to_string(),
-            "-f".to_owned(),
-            game.display().to_string(),
-        ];
-        self.library.games.push(GameEntry {
-            id: id.clone(),
-            desktop_file: metadata_desktop,
-            title_override: Some(label.clone()),
-            desktop_name: Some(label.clone()),
-            desktop_icon: Some("Ryujinx".to_owned()),
-            cover: None,
-            background: None,
-            visible_to_profiles: self.default_import_visibility(),
-            hidden: false,
-            sort_order: max_sort + 10,
-            managed: true,
-            created_at_unix: now_unix(),
-            desktop_id: None,
-            source: crate::model::GameSource::ManagedDesktop,
-            launch_method: crate::model::LaunchMethod::DirectManaged,
-            managed_launch: Some(crate::model::DirectManagedLaunch {
-                program,
-                args,
-                working_dir,
-                managed_root: Some(managed_root),
-            }),
-        });
+        let mut written_desktops: Vec<PathBuf> = Vec::new();
+        for entry in &planned {
+            let desktop_text = format!(
+                "[Desktop Entry]\nType=Application\nName={}\nComment=CapyDeck managed Ryujinx session (metadata only)\nExec=/bin/true\nIcon=Ryujinx\nTerminal=false\nNoDisplay=true\nX-CapyDeck-Managed=true\nX-CapyDeck-DirectManaged=true\n",
+                entry.label
+            );
+            if let Err(err) = fs::write(&entry.metadata_desktop, desktop_text) {
+                for path in &written_desktops {
+                    let _ = fs::remove_file(path);
+                }
+                for root in &prepared_roots {
+                    let _ = fs::remove_dir_all(root);
+                }
+                return Err(format!(
+                    "Managed Desktop-Datei {}: {err}",
+                    entry.metadata_desktop.display()
+                ));
+            }
+            written_desktops.push(entry.metadata_desktop.clone());
+        }
+
+        let mut sort_order = max_sort;
+        let mut created_ids = Vec::new();
+        for entry in planned {
+            sort_order += 10;
+            let args = vec![
+                "-r".to_owned(),
+                entry.managed_root.display().to_string(),
+                "-f".to_owned(),
+                entry.game.display().to_string(),
+            ];
+            self.library.games.push(GameEntry {
+                id: entry.id.clone(),
+                desktop_file: entry.metadata_desktop,
+                title_override: Some(entry.label.clone()),
+                desktop_name: Some(entry.label.clone()),
+                desktop_icon: Some("Ryujinx".to_owned()),
+                cover: None,
+                background: None,
+                visible_to_profiles: self.default_import_visibility(),
+                hidden: false,
+                sort_order,
+                managed: true,
+                created_at_unix: now_unix(),
+                desktop_id: None,
+                source: crate::model::GameSource::ManagedDesktop,
+                launch_method: crate::model::LaunchMethod::DirectManaged,
+                managed_launch: Some(crate::model::DirectManagedLaunch {
+                    program: program.clone(),
+                    args,
+                    working_dir: working_dir.clone(),
+                    managed_root: Some(entry.managed_root),
+                }),
+            });
+            created_ids.push(entry.id);
+        }
         self.save_library();
-        self.focus_on_game(&id);
-        self.notify(self.tf("admin-ryujinx-created", &[("title", label.into())]));
-        Ok(id)
+        self.notify(self.tf(
+            "admin-ryujinx-created-many",
+            &[("count", created_ids.len().into())],
+        ));
+        Ok(created_ids)
     }
 
     // ---------------------------------------------------------------------
@@ -4429,6 +4595,26 @@ pub fn now_unix() -> u64 {
         .unwrap_or(0)
 }
 
+pub(crate) fn managed_game_extension_allowed(path: &Path) -> bool {
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(extension.as_str(), "nsp" | "xci" | "nro" | "nsz" | "xcz")
+}
+
+fn managed_game_label(path: &Path, title: &str) -> String {
+    let label = if title.trim().is_empty() {
+        path.file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or("Ryujinx-Spiel")
+    } else {
+        title.trim()
+    };
+    label.replace(['\n', '\r'], " ")
+}
+
 /// Decide whether a regular file is selectable for the current picker. The
 /// filter is deliberately narrow: the Ryujinx binary picker only lists
 /// executable files, and the game picker only lists known dump extensions.
@@ -4446,9 +4632,7 @@ fn picker_file_allowed(purpose: &PickerPurpose, path: &Path) -> bool {
             .metadata()
             .map(|meta| meta.permissions().mode() & 0o111 != 0)
             .unwrap_or(false),
-        PickerPurpose::RyujinxGame => {
-            matches!(extension.as_str(), "nsp" | "xci" | "nro" | "nsz" | "xcz")
-        }
+        PickerPurpose::RyujinxGame => managed_game_extension_allowed(path),
         PickerPurpose::Cover(_)
         | PickerPurpose::Background(_)
         | PickerPurpose::GlobalBackground
@@ -4507,7 +4691,8 @@ pub fn refresh_picker(state: &mut FilePickerState, i18n: &I18n) {
 mod tests {
     use super::{
         accept_controller_nav, admin_pin_matches, default_visibility_for_profiles,
-        fullscreen_restore_ready, import_action_left, import_action_right, picker_file_allowed,
+        fullscreen_restore_ready, import_action_left, import_action_right,
+        managed_game_extension_allowed, managed_game_label, picker_file_allowed,
         profile_switch_requires_parent, refresh_picker, start_is_blocked, take_usage_seconds,
         FilePickerState, PickerPurpose,
     };
@@ -4516,6 +4701,7 @@ mod tests {
     use crate::timekeeping::TimeStatus;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
     use std::time::Duration;
 
     #[test]
@@ -4701,6 +4887,30 @@ mod tests {
     }
 
     #[test]
+    fn ryujinx_game_formats_and_default_titles_are_stable() {
+        for extension in ["nsp", "xci", "nro", "nsz", "xcz", "NSP"] {
+            let path = Path::new("Game").with_extension(extension);
+            assert!(
+                managed_game_extension_allowed(&path),
+                "{extension} should be accepted"
+            );
+        }
+        for extension in ["mp4", "zip", "iso", ""] {
+            let path = Path::new("Game").with_extension(extension);
+            assert!(
+                !managed_game_extension_allowed(&path),
+                "{extension} should be rejected"
+            );
+        }
+        let path = Path::new("/games/My Game.nsp");
+        assert_eq!(managed_game_label(path, ""), "My Game");
+        assert_eq!(
+            managed_game_label(path, "  Custom\nTitle  "),
+            "Custom Title"
+        );
+    }
+
+    #[test]
     fn refresh_picker_lists_only_matching_game_and_binary_files() {
         let tmp = tempfile::tempdir().unwrap();
         let executable = tmp.path().join("ryujinx");
@@ -4719,6 +4929,7 @@ mod tests {
             selected: 0,
             path_input: String::new(),
             error: None,
+            notice: None,
         };
         refresh_picker(&mut game_picker, &i18n);
         let names: Vec<&str> = game_picker
@@ -4735,6 +4946,7 @@ mod tests {
             selected: 0,
             path_input: String::new(),
             error: None,
+            notice: None,
         };
         refresh_picker(&mut binary_picker, &i18n);
         let names: Vec<&str> = binary_picker

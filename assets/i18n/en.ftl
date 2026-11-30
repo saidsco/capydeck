@@ -245,6 +245,12 @@ dialog-picker-parent = Parent folder
 dialog-picker-open = Open
 dialog-picker-empty = No matching entries in this folder.
 dialog-picker-select = Select  (A)
+
+dialog-picker-add = Add  (A)
+
+dialog-picker-done = Done  (B)
+
+dialog-picker-game-hint = A adds the selected game · repeat for more · Left: parent · X: Home · Y: Desktop · B closes
 dialog-pin-unlock = PIN to unlock the admin area
 dialog-pin-set-subtitle = 4–12 digits
 dialog-pin-confirm-subtitle = Enter again for confirmation
@@ -314,7 +320,7 @@ picker-desktop = Choose desktop file
 
 picker-ryujinx-binary = Select the Ryujinx program file
 
-picker-ryujinx-game = Select a Ryujinx game file
+picker-ryujinx-game = Add Ryujinx game files
 
 confirm-power-message = All running applications and games will be closed. CapyDeck submits the command to systemd.
 
@@ -684,12 +690,21 @@ permission-waiting = Setting up permission ...
 
 # Managed Ryujinx (0.6.1 POC)
 admin-ryujinx-title = Managed Ryujinx (POC)
-admin-ryujinx-hint = Creates a CapyDeck-managed Ryujinx session with a shared config root. The game is launched through the session supervisor, not through GIO/Exec.
+admin-ryujinx-hint = Creates one CapyDeck-managed Ryujinx library entry per game with a shared config root. Games are launched through the session supervisor, not through GIO/Exec.
 admin-ryujinx-program = Ryujinx binary (absolute path)
-admin-ryujinx-game = Game file (.nsp/.xci/.nro, absolute path)
-admin-ryujinx-title-label = Library title (optional)
-admin-ryujinx-create = Create managed entry
-admin-ryujinx-created = Managed Ryujinx entry created: { $title }
 admin-ryujinx-browse = Browse ...
 app-ryujinx-program-selected = Ryujinx program path selected.
-app-ryujinx-game-selected = Ryujinx game path selected.
+admin-ryujinx-games = Game files (one library entry each)
+admin-ryujinx-add-path = Game file path
+admin-ryujinx-add = Add
+admin-ryujinx-empty = No games added yet. Choose or enter a game file.
+admin-ryujinx-title-placeholder = Library title
+admin-ryujinx-remove = Remove
+admin-ryujinx-clear = Clear list
+admin-ryujinx-create-many = Create managed entries ({ $count })
+admin-ryujinx-created-many = { $count } managed Ryujinx entries created.
+admin-ryujinx-no-games = Add at least one game file.
+admin-ryujinx-add-empty = Enter or choose a game file first.
+app-ryujinx-game-added = Ryujinx game added to the list.
+app-ryujinx-games-queued = Game added. { $count } in the list.
+app-ryujinx-game-duplicate = This game is already in the list.

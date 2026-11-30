@@ -33,7 +33,7 @@ keine Spiele und umgeht keine PIN-/Kinderprüfung.
 Bei einer AppImage-Installation den absoluten AppImage-Pfad verwenden:
 
 ```text
-/home/USER/Applications/CapyDeck-0.6.2-x86_64.AppImage --home
+/home/USER/Applications/CapyDeck-0.6.3-x86_64.AppImage --home
 ```
 
 Optional kann vorher ein Menüeintrag erzeugt werden:

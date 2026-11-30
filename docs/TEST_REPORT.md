@@ -1,6 +1,16 @@
 # Test- und Messbericht
 
-**Stand:** 29. November 2026 · **Version:** CapyDeck 0.6.2
+**Stand:** 30. November 2026 · **Version:** CapyDeck 0.6.3
+
+## 0.6.3 – Admin-Scroll und Ryujinx-Mehrfachauswahl
+
+- Admin-Fokus scrollt beim Wechsel per D-Pad/Stick oder Tastatur in den sichtbaren Bereich; unveränderter Fokus blockiert manuelles Mausrad-Scrollen nicht.
+- Ryujinx-Spielpicker kann mehrere Dateien nacheinander mit A zur Liste hinzufügen; B schließt den Dialog.
+- Mehrere Spieldateien erzeugen je einen eigenen verwalteten Bibliothekseintrag. Validierung erfolgt vor dem Schreiben; partielle Roots/Desktop-Dateien werden bei Fehlern entfernt.
+- Tests: 100 Unit-Tests + 2 GIO + 4 Session (106 gesamt), alle grün.
+- Fedora-42-Container (VERSION=0.6.3): fmt, Clippy, Tests, Release-Build und `--windowed`-Xvfb-Smoke-Test erfolgreich.
+- Fedora-42-Release-Build: `capydeck-0.6.3-linux-x86_64.tar.gz` + `CapyDeck-0.6.3-x86_64.AppImage` inkl. Supervisor, `SHA256SUMS`, `--version` 0.6.3.
+- Interaktive Prüfung der Admin-Scrollbewegung mit realem Controller steht aus.
 
 ## 0.6.2 – Bazzite Controller-Home Compatibility
 
@@ -217,6 +227,7 @@ Die UI wurde zusätzlich mit dem X11-Backend (Xwayland) gestartet, damit Fenster
 | CapyDeck-0.6.0-Releasepaket lokal (0.6.0) | OK; Fedora-42-Container, glibc 2.41, tar.gz/AppImage/SHA256SUMS, Runtime-Report, AppImage `--version` = 0.6.0, Xvfb-Start bis Bibliothek, Install/Uninstall in temporärem `$HOME`; kein Tag/Release erzeugt |
 | CapyDeck-0.6.1-Releasepaket lokal (0.6.1) | OK; Fedora-42-Container, glibc 2.41, Haupt-Binary + Session-Supervisor, tar.gz/AppImage/SHA256SUMS, `--version` = 0.6.1, Xvfb-Start, Archiv-Installation in temporärem `$HOME`; kein Tag/Release erzeugt |
 | CapyDeck-0.6.2-Releasepaket lokal (0.6.2) | OK; Fedora-42-Container, glibc 2.41, Haupt-Binary + Supervisor, SHA256SUMS, `--version` = 0.6.2, Nicht-Root-Xvfb-Smoke-Test, Archiv-Installation; Root-Start verweigert |
+| CapyDeck-0.6.3-Releasepaket lokal (0.6.3) | OK; Fedora-42-Container, glibc 2.41, Haupt-Binary + Supervisor, SHA256SUMS, `--version` = 0.6.3, Nicht-Root-Xvfb-Smoke-Test |
 | AppImage/Archiv auf frischer Bazzite-KDE-Installation (v0.3.1) | **Nicht ausgeführt**; manuelle Checkliste in `docs/BAZZITE-RELEASE-TEST.md` |
 | Autostart-Installer mit `XDG_CURRENT_DESKTOP=ubuntu:GNOME` (v0.4.0) | OK; `OnlyShowIn=GNOME`, `NotShowIn=gamescope`, kein `X-KDE-autostart-after` |
 | Autostart-Installer mit `XDG_CURRENT_DESKTOP=gamescope:KDE` (v0.4.0) | OK; Installation/Autostart verweigert, kein Binary installiert |

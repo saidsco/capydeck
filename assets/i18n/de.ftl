@@ -245,6 +245,12 @@ dialog-picker-parent = Übergeordnet
 dialog-picker-open = Öffnen
 dialog-picker-empty = Keine passenden Einträge in diesem Ordner.
 dialog-picker-select = Auswählen  (A)
+
+dialog-picker-add = Hinzufügen  (A)
+
+dialog-picker-done = Fertig  (B)
+
+dialog-picker-game-hint = A fügt das gewählte Spiel hinzu · für weitere wiederholen · Links: übergeordnet · X: Home · Y: Schreibtisch · B schließt
 dialog-pin-unlock = PIN zum Entsperren des Admin-Bereichs
 dialog-pin-set-subtitle = 4–12 Ziffern
 dialog-pin-confirm-subtitle = Zur Bestätigung erneut eingeben
@@ -314,7 +320,7 @@ picker-desktop = Desktop-Datei auswählen
 
 picker-ryujinx-binary = Ryujinx-Programmdatei auswählen
 
-picker-ryujinx-game = Ryujinx-Spieldatei auswählen
+picker-ryujinx-game = Ryujinx-Spieldateien hinzufügen
 
 confirm-power-message = Alle laufenden Anwendungen und Spiele werden beendet. CapyDeck übergibt den Befehl an systemd.
 
@@ -682,12 +688,21 @@ permission-waiting = Berechtigung wird eingerichtet ...
 
 # Verwaltetes Ryujinx (0.6.1 POC)
 admin-ryujinx-title = Verwaltetes Ryujinx (POC)
-admin-ryujinx-hint = Erzeugt eine CapyDeck-verwaltete Ryujinx-Sitzung mit gemeinsamem Config-Root. Das Spiel wird über den Session-Supervisor gestartet, nicht über GIO/Exec.
+admin-ryujinx-hint = Erzeugt pro Spiel einen CapyDeck-verwalteten Ryujinx-Bibliothekseintrag mit gemeinsamem Config-Root. Spiele werden über den Session-Supervisor gestartet, nicht über GIO/Exec.
 admin-ryujinx-program = Ryujinx-Binary (absoluter Pfad)
-admin-ryujinx-game = Spieldatei (.nsp/.xci/.nro, absoluter Pfad)
-admin-ryujinx-title-label = Bibliothekstitel (optional)
-admin-ryujinx-create = Verwalteten Eintrag anlegen
-admin-ryujinx-created = Verwalteter Ryujinx-Eintrag angelegt: { $title }
 admin-ryujinx-browse = Durchsuchen ...
 app-ryujinx-program-selected = Ryujinx-Programmpfad ausgewählt.
-app-ryujinx-game-selected = Ryujinx-Spielpfad ausgewählt.
+admin-ryujinx-games = Spieldateien (je ein Bibliothekseintrag)
+admin-ryujinx-add-path = Pfad zur Spieldatei
+admin-ryujinx-add = Hinzufügen
+admin-ryujinx-empty = Noch keine Spiele hinzugefügt. Spieldatei wählen oder eingeben.
+admin-ryujinx-title-placeholder = Bibliothekstitel
+admin-ryujinx-remove = Entfernen
+admin-ryujinx-clear = Liste leeren
+admin-ryujinx-create-many = Verwaltete Einträge anlegen ({ $count })
+admin-ryujinx-created-many = { $count } verwaltete Ryujinx-Einträge angelegt.
+admin-ryujinx-no-games = Mindestens eine Spieldatei hinzufügen.
+admin-ryujinx-add-empty = Zuerst eine Spieldatei wählen oder eingeben.
+app-ryujinx-game-added = Ryujinx-Spiel zur Liste hinzugefügt.
+app-ryujinx-games-queued = Spiel hinzugefügt. { $count } in der Liste.
+app-ryujinx-game-duplicate = Dieses Spiel ist bereits in der Liste.

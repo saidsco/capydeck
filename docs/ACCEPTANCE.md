@@ -5,6 +5,16 @@ Legende:
 - `[~]` implementiert; Prüfung auf Bazzite-Zielhardware steht aus
 - `[ ]` nicht umgesetzt oder nicht geprüft
 
+## 0.6.3 Admin-Scroll und Ryujinx-Mehrfachauswahl (30. November 2026)
+
+- [x] Admin-Fokus wird beim Wechsel in den sichtbaren Bereich gescrollt.
+- [x] Manuelles Scrollen bleibt bei unverändertem Fokus möglich.
+- [x] Ryujinx-Picker fügt mehrere Spieldateien nacheinander zur Liste hinzu.
+- [x] Batch-Anlage erzeugt je Spiel einen Bibliothekseintrag und validiert vor dem Schreiben.
+- [x] 106 Tests gesamt: 100 Unit + 2 GIO + 4 Session-Integration.
+- [x] Fedora-42-Release-Build mit Haupt-Binary + Supervisor, `SHA256SUMS`, `--version` 0.6.3.
+- [~] Interaktive Controller-Prüfung auf Zielhardware offen.
+
 ## 0.6.2 Bazzite Controller-Home (29. November 2026)
 
 - [x] Fedora-Atomic-/Bazzite-Erkennung; offizieller `ujust add-user-to-input-group add`-Weg bevorzugt.

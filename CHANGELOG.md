@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.3 – 2026-11-30
+
+### Admin-Bedienung und Ryujinx-Mehrfachauswahl
+
+- Admin-Seiten scrollen den per Tastatur oder Controller bewegten Fokus automatisch in den sichtbaren Bereich. Manuelles Mausrad-Scrollen bleibt erhalten, solange der Fokus unverändert ist.
+- Die Ryujinx-Verwaltung erlaubt mehrere Spieldateien: Der Spiel-Picker fügt mit A weitere Dateien zur Liste hinzu, B schließt ihn. Jede Datei wird als eigener Bibliothekseintrag angelegt.
+- Ryujinx-Spieleliste mit editierbarem Titel, Entfernen und Liste leeren; Batch-Anlage validiert alle Pfade vor dem Schreiben und räumt bei Fehlern vorbereitete Roots/Desktop-Dateien auf.
+
+### Tests / Release
+
+- 100 Unit-Tests + 2 GIO-Integrationstests + 4 Session-Integrationstests (106 gesamt).
+- Fedora-42-Release-Build mit Haupt-Binary + Supervisor, `SHA256SUMS`, `--version` 0.6.3 und Xvfb-Smoke-Test.
+
+
 ## 0.6.2 – 2026-11-29
 
 ### Bazzite Controller-Home Compatibility

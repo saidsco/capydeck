@@ -441,17 +441,12 @@ fn draw_picker(ctx: &egui::Context, app: &mut CapyDeckApp, mut state: FilePicker
                 .strong()
                 .color(TEXT),
         );
-        ui.label(
-            RichText::new(
-                if state.purpose == crate::app::PickerPurpose::SearchDirectory {
-                    app.t("dialog-picker-directory-hint")
-                } else {
-                    app.t("dialog-picker-hint")
-                },
-            )
-            .size(12.5 * scale)
-            .color(MUTED),
-        );
+        let hint = match state.purpose {
+            crate::app::PickerPurpose::SearchDirectory => app.t("dialog-picker-directory-hint"),
+            crate::app::PickerPurpose::RyujinxGame => app.t("dialog-picker-game-hint"),
+            _ => app.t("dialog-picker-hint"),
+        };
+        ui.label(RichText::new(hint).size(12.5 * scale).color(MUTED));
         ui.add_space(8.0 * scale);
         ui.horizontal(|ui| {
             if ui
@@ -534,6 +529,9 @@ fn draw_picker(ctx: &egui::Context, app: &mut CapyDeckApp, mut state: FilePicker
         if let Some(error) = &state.error {
             ui.label(RichText::new(error).size(13.0 * scale).color(DANGER));
         }
+        if let Some(notice) = &state.notice {
+            ui.label(RichText::new(notice).size(13.0 * scale).color(OK));
+        }
         ui.add_space(6.0 * scale);
         let list_h = (ctx.screen_rect().height() * 0.48).max(260.0);
         ScrollArea::vertical()
@@ -582,19 +580,29 @@ fn draw_picker(ctx: &egui::Context, app: &mut CapyDeckApp, mut state: FilePicker
             {
                 action = Some(OverlayAction::PickerUseDirectory);
             }
+            let cancel_label = if state.purpose == crate::app::PickerPurpose::RyujinxGame {
+                app.t("dialog-picker-done")
+            } else {
+                app.t("dialog-cancel")
+            };
             if ui
                 .add_sized(
                     Vec2::new(160.0 * scale, 42.0 * scale),
-                    secondary_button(app.t("dialog-cancel")),
+                    secondary_button(cancel_label),
                 )
                 .clicked()
             {
                 action = Some(OverlayAction::Close);
             }
+            let select_label = if state.purpose == crate::app::PickerPurpose::RyujinxGame {
+                app.t("dialog-picker-add")
+            } else {
+                app.t("dialog-picker-select")
+            };
             if ui
                 .add_sized(
                     Vec2::new(200.0 * scale, 42.0 * scale),
-                    primary_button(app.t("dialog-picker-select")),
+                    primary_button(select_label),
                 )
                 .clicked()
             {

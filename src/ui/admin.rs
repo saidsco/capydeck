@@ -63,6 +63,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut CapyDeckApp) {
         egui::pos2(screen.right() - margin, screen.bottom() - margin * 0.65),
     );
 
+    let focus_at_start = ctx.memory(|memory| memory.focused());
     match app.admin.view.clone() {
         AdminView::Menu => draw_menu(ui, app, content, scale),
         AdminView::Games => draw_games(ui, app, content, scale),
@@ -78,6 +79,7 @@ pub fn draw(ui: &mut egui::Ui, app: &mut CapyDeckApp) {
         ui::draw_focus_ring(ui, scale);
     }
     draw_footer(ui, app, footer, scale);
+    app.admin.last_focused = focus_at_start;
 }
 
 fn draw_footer(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32) {
@@ -121,9 +123,17 @@ fn draw_footer(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32)
 #[derive(Default)]
 struct FocusOrder {
     ids: Vec<Id>,
+    previous_focus: Option<Id>,
 }
 
 impl FocusOrder {
+    fn for_app(app: &CapyDeckApp) -> Self {
+        Self {
+            ids: Vec::new(),
+            previous_focus: app.admin.last_focused,
+        }
+    }
+
     fn push(&mut self, response: &egui::Response) {
         if response.enabled() && response.sense.interactive() && !self.ids.contains(&response.id) {
             self.ids.push(response.id);
@@ -133,6 +143,13 @@ impl FocusOrder {
 
 fn note_focus(response: &egui::Response, focus: &mut FocusOrder) {
     focus.push(response);
+    // `finish_focus` runs after the ScrollArea has consumed its scroll target,
+    // so scrolling there is too late. Scroll from inside the widget pass when
+    // focus has actually moved; manual wheel scrolling keeps its position
+    // because an unchanged focus owner does not request a scroll.
+    if response.has_focus() && focus.previous_focus != Some(response.id) {
+        response.scroll_to_me(Some(Align::Center));
+    }
 }
 
 /// Apply controller D-pad steps after all widgets of the current admin view
@@ -154,11 +171,8 @@ fn finish_focus(ctx: &egui::Context, app: &mut CapyDeckApp, focus: &FocusOrder) 
     let target = focus.ids[target_index];
     if current != Some(target) || steps != 0 {
         ctx.memory_mut(|memory| memory.request_focus(target));
-        if steps != 0 || current.is_none() {
-            if let Some(response) = ctx.read_response(target) {
-                response.scroll_to_me(Some(Align::Center));
-            }
-        }
+        // Scrolling happens inside the widget pass via `note_focus` on the
+        // next frame, while the ScrollArea is still active.
         ctx.request_repaint();
     }
 }
@@ -186,7 +200,7 @@ fn heading(ui: &mut egui::Ui, title: &str, subtitle: &str, scale: f32) {
 }
 
 fn draw_menu(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32) {
-    let mut focus = FocusOrder::default();
+    let mut focus = FocusOrder::for_app(app);
     ui.scope_builder(
         UiBuilder::new().max_rect(rect).id_salt("admin-menu"),
         |ui| {
@@ -311,7 +325,7 @@ fn enter_view(app: &mut CapyDeckApp, view: AdminView) {
 }
 
 fn draw_games(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32) {
-    let mut focus = FocusOrder::default();
+    let mut focus = FocusOrder::for_app(app);
     let top_h = 50.0 * scale;
     ui.scope_builder(
         UiBuilder::new().max_rect(rect).id_salt("admin-games"),
@@ -396,9 +410,6 @@ fn draw_games(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32) 
                                     egui::Button::selectable(selected, label),
                                 );
                                 note_focus(&response, &mut focus);
-                                if response.has_focus() {
-                                    response.scroll_to_me(Some(Align::Center));
-                                }
                                 if response.clicked() {
                                     app.admin.selected_game = Some(game.id.clone());
                                 }
@@ -743,7 +754,7 @@ fn draw_game_edit(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f
         app.admin.view = AdminView::Games;
         return;
     };
-    let mut focus = FocusOrder::default();
+    let mut focus = FocusOrder::for_app(app);
     ui.scope_builder(
         UiBuilder::new().max_rect(rect).id_salt("admin-game-edit"),
         |ui| {
@@ -766,7 +777,7 @@ fn draw_game_edit(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f
 }
 
 fn draw_profiles(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32) {
-    let mut focus = FocusOrder::default();
+    let mut focus = FocusOrder::for_app(app);
     let top_h = 50.0 * scale;
     ui.scope_builder(
         UiBuilder::new().max_rect(rect).id_salt("admin-profiles"),
@@ -846,9 +857,6 @@ fn draw_profiles(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f3
                                     egui::Button::selectable(selected, truncate(&label, 36)),
                                 );
                                 note_focus(&response, &mut focus);
-                                if response.has_focus() {
-                                    response.scroll_to_me(Some(Align::Center));
-                                }
                                 if response.clicked() {
                                     app.admin.selected_profile = Some(profile.id.clone());
                                 }
@@ -1223,7 +1231,7 @@ fn draw_profile_editor(
 }
 
 fn draw_integrations(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32) {
-    let mut focus = FocusOrder::default();
+    let mut focus = FocusOrder::for_app(app);
     ui.scope_builder(
         UiBuilder::new()
             .max_rect(rect)
@@ -1531,18 +1539,34 @@ fn draw_integrations(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale
                         }
                     });
                     ui.label(
-                        RichText::new(app.t("admin-ryujinx-game"))
+                        RichText::new(app.t("admin-ryujinx-games"))
                             .size(12.5 * scale)
                             .color(MUTED),
                     );
+                    let add_hint = app.t("admin-ryujinx-add-path");
                     ui.horizontal(|ui| {
                         let field_width =
-                            (560.0 * scale).min((ui.available_width() - 200.0 * scale).max(180.0));
+                            (390.0 * scale).min((ui.available_width() - 330.0 * scale).max(160.0));
                         let response = ui.add(
                             TextEdit::singleline(&mut app.admin.managed_game)
-                                .desired_width(field_width),
+                                .desired_width(field_width)
+                                .hint_text(add_hint),
                         );
                         note_focus(&response, &mut focus);
+                        let add = ui.add_sized(
+                            Vec2::new(110.0 * scale, 30.0 * scale),
+                            secondary_button(app.t("admin-ryujinx-add")),
+                        );
+                        note_focus(&add, &mut focus);
+                        if add.clicked() {
+                            if let Err(err) = app.add_managed_game_from_input() {
+                                app.message_dialog(
+                                    app.t("admin-ryujinx-title"),
+                                    err,
+                                    crate::app::MessageSeverity::Error,
+                                );
+                            }
+                        }
                         let browse = ui.add_sized(
                             Vec2::new(190.0 * scale, 30.0 * scale),
                             secondary_button(app.t("admin-ryujinx-browse")),
@@ -1552,38 +1576,91 @@ fn draw_integrations(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale
                             app.open_picker(PickerPurpose::RyujinxGame);
                         }
                     });
-                    ui.label(
-                        RichText::new(app.t("admin-ryujinx-title-label"))
-                            .size(12.5 * scale)
-                            .color(MUTED),
-                    );
-                    let title_response = ui.add(
-                        TextEdit::singleline(&mut app.admin.managed_title)
-                            .desired_width((520.0 * scale).min(ui.available_width())),
-                    );
-                    note_focus(&title_response, &mut focus);
-                    let create_response = ui.add(
-                        egui::Button::new(app.t("admin-ryujinx-create"))
-                            .fill(ACCENT)
-                            .corner_radius(10),
-                    );
-                    note_focus(&create_response, &mut focus);
-                    if create_response.clicked() {
-                        let program = app.admin.managed_program.clone();
-                        let game = app.admin.managed_game.clone();
-                        let title = app.admin.managed_title.clone();
-                        match app.create_managed_ryujinx_entry(&program, &game, &title) {
-                            Ok(new_id) => {
-                                app.admin.view = AdminView::Games;
-                                app.admin.selected_game = Some(new_id);
+                    let game_count = app.admin.managed_games.len();
+                    if game_count == 0 {
+                        ui.label(
+                            RichText::new(app.t("admin-ryujinx-empty"))
+                                .size(12.5 * scale)
+                                .color(MUTED),
+                        );
+                    } else {
+                        let mut remove_index = None;
+                        for index in 0..game_count {
+                            let path = app.admin.managed_games[index].path.clone();
+                            let mut title = app.admin.managed_games[index].title.clone();
+                            ui.horizontal(|ui| {
+                                let title_response = ui.add(
+                                    TextEdit::singleline(&mut title)
+                                        .desired_width(250.0 * scale)
+                                        .hint_text(app.t("admin-ryujinx-title-placeholder")),
+                                );
+                                note_focus(&title_response, &mut focus);
+                                ui.label(
+                                    RichText::new(truncate(&path.display().to_string(), 48))
+                                        .monospace()
+                                        .size(11.5 * scale)
+                                        .color(MUTED),
+                                );
+                                let remove = ui.add_sized(
+                                    Vec2::new(140.0 * scale, 30.0 * scale),
+                                    danger_button(app.t("admin-ryujinx-remove")),
+                                );
+                                note_focus(&remove, &mut focus);
+                                if remove.clicked() {
+                                    remove_index = Some(index);
+                                }
+                            });
+                            if remove_index != Some(index) {
+                                if let Some(draft) = app.admin.managed_games.get_mut(index) {
+                                    draft.title = title;
+                                }
                             }
-                            Err(err) => app.message_dialog(
-                                app.t("admin-ryujinx-title"),
-                                err,
-                                crate::app::MessageSeverity::Error,
-                            ),
+                        }
+                        if let Some(index) = remove_index {
+                            app.admin.managed_games.remove(index);
                         }
                     }
+                    let available_games = app.admin.managed_games.len();
+                    ui.horizontal(|ui| {
+                        let create_response = ui.add_enabled(
+                            available_games > 0,
+                            egui::Button::new(app.tf(
+                                "admin-ryujinx-create-many",
+                                &[("count", available_games.into())],
+                            ))
+                            .fill(ACCENT)
+                            .corner_radius(10),
+                        );
+                        note_focus(&create_response, &mut focus);
+                        if create_response.clicked() {
+                            let program = app.admin.managed_program.clone();
+                            let games = app.admin.managed_games.clone();
+                            match app.create_managed_ryujinx_entries(&program, &games) {
+                                Ok(ids) => {
+                                    app.admin.managed_games.clear();
+                                    app.admin.managed_game.clear();
+                                    app.admin.view = AdminView::Games;
+                                    app.admin.selected_game = ids.first().cloned();
+                                    if let Some(id) = ids.first() {
+                                        app.focus_on_game(id);
+                                    }
+                                }
+                                Err(err) => app.message_dialog(
+                                    app.t("admin-ryujinx-title"),
+                                    err,
+                                    crate::app::MessageSeverity::Error,
+                                ),
+                            }
+                        }
+                        let clear = ui.add_enabled(
+                            available_games > 0,
+                            secondary_button(app.t("admin-ryujinx-clear")),
+                        );
+                        note_focus(&clear, &mut focus);
+                        if clear.clicked() {
+                            app.admin.managed_games.clear();
+                        }
+                    });
                 });
         },
     );
@@ -1591,7 +1668,7 @@ fn draw_integrations(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale
 }
 
 fn draw_discovery(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32) {
-    let mut focus = FocusOrder::default();
+    let mut focus = FocusOrder::for_app(app);
     ui.scope_builder(
         UiBuilder::new().max_rect(rect).id_salt("admin-discovery"),
         |ui| {
@@ -1781,7 +1858,7 @@ fn status_chip(ui: &mut egui::Ui, name: &str, ok: bool, detail: &str, scale: f32
 }
 
 fn draw_settings(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32) {
-    let mut focus = FocusOrder::default();
+    let mut focus = FocusOrder::for_app(app);
     ui.scope_builder(
         UiBuilder::new().max_rect(rect).id_salt("admin-settings"),
         |ui| {
@@ -2167,7 +2244,7 @@ fn draw_settings(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f3
 }
 
 fn draw_pin(ui: &mut egui::Ui, app: &mut CapyDeckApp, rect: Rect, scale: f32) {
-    let mut focus = FocusOrder::default();
+    let mut focus = FocusOrder::for_app(app);
     ui.scope_builder(UiBuilder::new().max_rect(rect).id_salt("admin-pin"), |ui| {
         ui.horizontal(|ui| {
             let back = ui.add_sized(

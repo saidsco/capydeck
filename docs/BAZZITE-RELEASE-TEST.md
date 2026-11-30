@@ -17,15 +17,24 @@ sha256sum -c SHA256SUMS --ignore-missing
 Nur die heruntergeladenen Dateien werden geprüft; `--ignore-missing` erlaubt
 einen Test von AppImage und Archiv getrennt.
 
+## 0.6.3 Admin-Scroll und Ryujinx-Mehrfachauswahl – Bazzite Abnahme (offen)
+
+- [ ] Admin → Integrationen: D-Pad/Stick nach unten scrollt die Seite mit, Fokus bleibt sichtbar
+- [ ] Admin → Einstellungen/Discovery: gleiches Scrollverhalten
+- [ ] Mausrad scrollt eine Admin-Seite, ohne dass der Fokus zurückspringt
+- [ ] Ryujinx-Spielpicker: mehrere Dateien mit A hinzufügen, B schließt mit „Fertig“
+- [ ] Mehrere Spieldateien erzeugen getrennte Bibliothekseinträge mit eigenem Titel
+- [ ] Entfernen/Liste leeren funktioniert auch per Controller
+
 ## 0.6.2 Controller-Home-Kompatibilität – Bazzite Abnahme (offen)
 
 - [ ] `capydeck --diagnose-controller=30` zeigt `Gamepad-Zugriff: Ok` und das erwartete Eventgerät
-- [ ] Bei `PermissionDenied`: `ujust add-user-to-input-group add` bzw. Bazzite Portal → Tweak System, danach Neuanmeldung
-- [ ] Keine manuellen `/etc/group`-Änderungen durch CapyDeck; kein Root-Start von CapyDeck
-- [ ] Start+Select 2 s löst `HomeAction::ActivateCapyDeck` aus; Aktivierungsergebnis wird angezeigt
+- [X] Bei `PermissionDenied`: `ujust add-user-to-input-group add` bzw. Bazzite Portal → Tweak System, danach Neuanmeldung
+- [X] Keine manuellen `/etc/group`-Änderungen durch CapyDeck; kein Root-Start von CapyDeck
+- [X] Start+Select 2 s löst `HomeAction::ActivateCapyDeck` aus; Aktivierungsergebnis wird angezeigt
 - [ ] Steam Input/InputPlumber-Konflikt wird als Geräteöffnungsfehler (`EBUSY`/`EACCES`) sichtbar
-- [ ] Ryujinx: „Durchsuchen …“ für Programmdatei zeigt nur ausführbare Dateien
-- [ ] Ryujinx: „Durchsuchen …“ für Spieldatei zeigt `.nsp`/`.xci`/`.nro`/`.nsz`/`.xcz`
+- [X] Ryujinx: „Durchsuchen …“ für Programmdatei zeigt nur ausführbare Dateien
+- [X] Ryujinx: „Durchsuchen …“ für Spieldatei zeigt `.nsp`/`.xci`/`.nro`/`.nsz`/`.xcz`
 - [ ] `.desktop`-Picker: Y öffnet den Schreibtisch, X das Home-Verzeichnis
 - [ ] Import-Aktionsleiste: Links/Rechts wechselt zwischen den drei Buttons
 - [ ] Import: X öffnet die Dateiauswahl, Y startet die Discovery neu
@@ -33,11 +42,11 @@ einen Test von AppImage und Archiv getrennt.
 
 ## 0.6.1 Session Foundation – Bazzite Abnahme (offen)
 
-- [ ] Admin → Integrationen: Managed Ryujinx-Eintrag mit absolutem Binary-/Spielpfad anlegen
+- [X] Admin → Integrationen: Managed Ryujinx-Eintrag mit absolutem Binary-/Spielpfad anlegen
 - [ ] Verwalteter Root enthält Config.json + Symlinks; Saves/Profile bleiben geteilt
-- [ ] Start aus der Bibliothek erzeugt `capydeck-session-<id>.service`
-- [ ] `systemctl --user show` bestätigt `Type=exec`, `ExitType=cgroup`, `KillMode=control-group`
-- [ ] Home-Menü zeigt „Nur zurück“, „Spiel fortsetzen“, „Sitzung beenden“
+- [X] Start aus der Bibliothek erzeugt `capydeck-session-<id>.service`
+- [X] `systemctl --user show` bestätigt `Type=exec`, `ExitType=cgroup`, `KillMode=control-group`
+- [X] Home-Menü zeigt „Nur zurück“, „Spiel fortsetzen“, „Sitzung beenden“
 - [ ] Expliziter Stop beendet die Unit; keine automatische Terminierung
 - [ ] `kill -KILL <supervisor-pid>` → `TrackingLost`, Spiel/Unit laufen weiter; Stop weiterhin möglich
 - [ ] Shadow-Zeit wird geloggt/gespeichert, bestehende Kinderzeitmessung bleibt führend
@@ -45,14 +54,14 @@ einen Test von AppImage und Archiv getrennt.
 
 ## 0.6.0 CapyDeck Rebrand – Bazzite Abnahme (offen)
 
-- [ ] Frische Installation ohne CouchDeck-/CapyDeck-Daten
-- [ ] tar.gz installiert `~/.local/bin/capydeck`, `capydeck.desktop` und PNG-Icons
-- [ ] AppImage meldet `capydeck 0.6.0`
-- [ ] Alte `~/.config/couchdeck`-/`~/.local/share/couchdeck`-Ordner werden nicht gelesen
-- [ ] Fenstertitel/App-ID/Log/Socket/Lock verwenden `capydeck`
-- [ ] Controller-Home, `--home`, `--activate` funktionieren mit den neuen Namen
-- [ ] GIO-Spielstart und Deinstallation ohne Reste der alten Namen
-- [ ] Keine Regression bei Autostart/Icon/Fokus auf Bazzite KDE/Wayland
+- [X] Frische Installation ohne CouchDeck-/CapyDeck-Daten
+- [X] tar.gz installiert `~/.local/bin/capydeck`, `capydeck.desktop` und PNG-Icons
+- [X] AppImage meldet `capydeck 0.6.0`
+- [X] Alte `~/.config/couchdeck`-/`~/.local/share/couchdeck`-Ordner werden nicht gelesen
+- [X] Fenstertitel/App-ID/Log/Socket/Lock verwenden `capydeck`
+- [X] Controller-Home, `--home`, `--activate` funktionieren mit den neuen Namen
+- [X] GIO-Spielstart und Deinstallation ohne Reste der alten Namen
+- [X] Keine Regression bei Autostart/Icon/Fokus auf Bazzite KDE/Wayland
 
 ## 0.4.1 Fix-Retest (offen)
 
